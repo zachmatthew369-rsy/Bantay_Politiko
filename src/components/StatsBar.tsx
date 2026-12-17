@@ -1,6 +1,6 @@
-import React, { useState, useEffect } from 'react';
+import React from 'react';
 import { Users, FolderKanban, Coins, ShieldCheck, ArrowUpRight } from 'lucide-react';
-import { NATIONAL_STATS } from '../data/mockData';
+import { governmentProjects, publicBudgets } from '../data/transparency';
 
 interface StatsBarProps {
   onStatClick?: (statKey: string) => void;
@@ -10,53 +10,33 @@ interface StatsBarProps {
 
 export const StatsBar: React.FC<StatsBarProps> = ({
   onStatClick,
-  totalPoliticiansCount,
+  totalPoliticiansCount = 0,
   totalCitizenVotesCount = 0
 }) => {
-  // Animated counting simulation for polished civic tech feel
-  const targetPolCount = totalPoliticiansCount || NATIONAL_STATS.politiciansTracked.value;
-  const [counts, setCounts] = useState({
-    politicians: targetPolCount,
-    projects: NATIONAL_STATS.projectsMonitored.value
-  });
-
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      setCounts({
-        politicians: targetPolCount,
-        projects: NATIONAL_STATS.projectsMonitored.value
-      });
-    }, 150);
-    return () => clearTimeout(timer);
-  }, [targetPolCount]);
-
   const stats = [
     {
       id: 'politicians',
       icon: Users,
       iconBg: 'bg-blue-50 text-blue-600',
       label: 'Total Politicians Tracked',
-      value: counts.politicians.toLocaleString(),
-      growth: 'Verified',
-      tooltip: 'Elected national and local officials actively monitored with public SALN and project records.'
+      value: totalPoliticiansCount.toLocaleString(),
+      tooltip: 'Officials listed in the directory.'
     },
     {
       id: 'projects',
       icon: FolderKanban,
       iconBg: 'bg-blue-50 text-blue-600',
-      label: 'Total Projects Monitored',
-      value: counts.projects.toLocaleString(),
-      growth: '↑ 18%',
-      tooltip: 'Public infrastructure and social programs across DPWH, DOH, DepEd, and Local Government Units.'
+      label: 'Published project records',
+      value: governmentProjects.length.toLocaleString(),
+      tooltip: 'Project records included in the tracker.'
     },
     {
       id: 'budget',
       icon: Coins,
       iconBg: 'bg-blue-50 text-blue-600',
-      label: 'Total Budget Tracked',
-      value: NATIONAL_STATS.budgetTracked.value,
-      growth: '↑ 15%',
-      tooltip: 'Combined Philippine appropriations, obligations, and disbursements documented on platform.'
+      label: 'Public budget records',
+      value: publicBudgets.length.toLocaleString(),
+      tooltip: 'Official appropriations included in the tracker.'
     },
     {
       id: 'votes',
@@ -64,7 +44,6 @@ export const StatsBar: React.FC<StatsBarProps> = ({
       iconBg: 'bg-blue-50 text-blue-600',
       label: 'Total Citizen Votes',
       value: totalCitizenVotesCount.toLocaleString(),
-      growth: 'Live SSE',
       tooltip: 'Accurate, real-time count of gated single-vote citizen sentiments recorded on the backend.'
     }
   ];
@@ -76,12 +55,13 @@ export const StatsBar: React.FC<StatsBarProps> = ({
           {stats.map((stat, index) => {
             const Icon = stat.icon;
             return (
-              <div
+              <button
+                type="button"
                 key={stat.id}
                 onClick={() => onStatClick?.(stat.id)}
                 className={`flex items-center gap-4 pt-3 sm:pt-0 ${
                   index !== 0 ? 'sm:pl-6' : ''
-                } cursor-pointer group hover:bg-slate-50/60 p-2 rounded-xl transition-colors`}
+                } cursor-pointer text-left group hover:bg-slate-50/60 p-2 rounded-xl transition-colors`}
                 title={stat.tooltip}
               >
                 {/* Round Icon Badge */}
@@ -98,12 +78,9 @@ export const StatsBar: React.FC<StatsBarProps> = ({
                     <span className="text-xl sm:text-2xl font-black text-[#102A56] tracking-tight tabular-nums">
                       {stat.value}
                     </span>
-                    <span className="inline-flex items-center text-xs font-bold text-emerald-600 bg-emerald-50 px-1.5 py-0.5 rounded-md">
-                      {stat.growth}
-                    </span>
                   </div>
                 </div>
-              </div>
+              </button>
             );
           })}
         </div>

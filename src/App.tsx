@@ -37,14 +37,9 @@ import { BudgetView } from './components/views/BudgetView';
 import { ReportsView } from './components/views/ReportsView';
 import { AboutView } from './components/views/AboutView';
 
-// Data
-import {
-  FEATURED_POLITICIAN,
-  OTHER_POLITICIANS,
-  LATEST_PROJECTS,
-  PHILIPPINES_PROVINCES
-} from './data/mockData';
-import { GovernmentProject, Politician } from './types';
+import { FEATURED_POLITICIAN, OTHER_POLITICIANS } from './data/directory';
+import { governmentProjects, type GovernmentProject } from './data/transparency';
+import type { Politician } from './types';
 
 export default function App() {
   const [activeTab, setActiveTab] = useState<string>('home');
@@ -86,6 +81,7 @@ export default function App() {
     isGateModalOpen,
     pendingVote,
     challenge,
+    smsCodeRequired,
     gateError,
     isSubmitting,
     castVote,
@@ -95,32 +91,17 @@ export default function App() {
     getLiveSentiment
   } = useSentimentStream(showToast);
 
-  const mergeWithFeaturedCebu = (incoming: Politician[]): Politician[] => {
-    return incoming.map((p) => {
-      if (p.roleCategory === 'Governor' && p.jurisdiction.toLowerCase().includes('cebu') && !p.jurisdiction.toLowerCase().includes('city')) {
-        return {
-          ...p,
-          achievements: FEATURED_POLITICIAN.achievements,
-          verifiedRecords: FEATURED_POLITICIAN.verifiedRecords,
-          salnNetWorth: FEATURED_POLITICIAN.salnNetWorth,
-          totalProjects: FEATURED_POLITICIAN.totalProjects
-        };
-      }
-      return p;
-    });
-  };
-
   useEffect(() => {
     let active = true;
     fetch('/api/politicians')
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
         if (!active || !data || !Array.isArray(data.politicians) || data.politicians.length === 0) return;
-        const merged = mergeWithFeaturedCebu(data.politicians);
-        setPoliticians(merged);
+        const incoming: Politician[] = data.politicians;
+        setPoliticians(incoming);
         setFeaturedPolitician((prev) => {
-          const updated = merged.find((p) => p.id === prev.id || p.name === prev.name);
-          return updated ? { ...prev, avatarUrl: updated.avatarUrl || prev.avatarUrl } : prev;
+          const updated = incoming.find((p) => p.id === prev.id || p.name === prev.name);
+          return updated ?? prev;
         });
         if (data.countsByRole) setCountsByRole(data.countsByRole);
         if (data.lastSyncedAt) setLastSyncedAt(data.lastSyncedAt);
@@ -145,16 +126,16 @@ export default function App() {
       });
       const data = await res.json();
       if (res.ok && data.ok && Array.isArray(data.politicians)) {
-        const merged = mergeWithFeaturedCebu(data.politicians);
-        setPoliticians(merged);
+        const incoming: Politician[] = data.politicians;
+        setPoliticians(incoming);
         setFeaturedPolitician((prev) => {
-          const updated = merged.find((p) => p.id === prev.id || p.name === prev.name);
-          return updated ? { ...prev, avatarUrl: updated.avatarUrl || prev.avatarUrl } : prev;
+          const updated = incoming.find((p) => p.id === prev.id || p.name === prev.name);
+          return updated ?? prev;
         });
         if (data.countsByRole) setCountsByRole(data.countsByRole);
         if (data.lastSyncedAt) setLastSyncedAt(data.lastSyncedAt);
         if (data.sourceStatuses) setSourceStatuses(data.sourceStatuses);
-        showToast(`Synced ${merged.length.toLocaleString()} Philippine officials via Scrapling!`);
+        showToast(`Synced ${incoming.length.toLocaleString()} Philippine officials via Scrapling!`);
       } else {
         showToast('Could not complete live Scrapling sync; showing verified cached records.');
       }
@@ -211,7 +192,7 @@ export default function App() {
 
   const handleSearchSelect = (query: string) => {
     const q = query.toLowerCase();
-    const matchedProject = LATEST_PROJECTS.find((p) => p.title.toLowerCase().includes(q));
+    const matchedProject = governmentProjects.find((project) => project.contractId?.toLowerCase() === q || project.title.toLowerCase().includes(q));
     if (matchedProject) {
       setSelectedProject(matchedProject);
       return;
@@ -283,6 +264,7 @@ export default function App() {
 
       {/* Main Page Content based on Active Tab */}
       <main className="flex-1">
+        {!isStreamConnected && <p role="status" className="mx-auto mt-4 max-w-7xl rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">Live vote updates are disconnected. Displayed totals may be incomplete or out of date while the connection is restored.</p>}
         {activeTab === 'home' && (
           <div className="space-y-8 pb-12">
             {/* 1. Hero Banner with 3D Waving Philippine Flag & Skyline */}
@@ -340,7 +322,6 @@ export default function App() {
                 {/* Column 2: Latest Government Projects Card (5 cols on lg) */}
                 <div className="lg:col-span-5 flex flex-col">
                   <LatestProjectsCard
-                    projects={LATEST_PROJECTS}
                     onSelectProject={(project) => setSelectedProject(project)}
                     onViewAllProjects={() => {
                       setActiveTab('projects');
@@ -366,14 +347,7 @@ export default function App() {
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
                 {/* Left Card: National Transparency Overview (8 cols on lg) */}
                 <div className="lg:col-span-8 flex flex-col">
-                  <NationalTransparencyOverview
-                    onSelectSector={(sector) => {
-                      setActiveTab('projects');
-                    }}
-                    onSelectStatus={(status) => {
-                      setActiveTab('projects');
-                    }}
-                  />
+                  <NationalTransparencyOverview onViewProjects={() => setActiveTab('projects')} />
                 </div>
 
                 {/* Right Card: Philippines Map (4 cols on lg) */}
@@ -425,11 +399,7 @@ export default function App() {
           />
         )}
 
-        {activeTab === 'budget' && (
-          <BudgetView
-            onOpenSpendingModal={() => setIsSpendingModalOpen(true)}
-          />
-        )}
+        {activeTab === 'budget' && <BudgetView />}
 
         {activeTab === 'reports' && <ReportsView />}
 
@@ -460,8 +430,8 @@ export default function App() {
         isSubmitting={isSubmitting}
         isStreamConnected={isStreamConnected}
         onOpenProjectTracker={(projId) => {
-          const match = LATEST_PROJECTS.find((p) => p.id === projId) || LATEST_PROJECTS[0];
-          setSelectedProject(match);
+          const match = governmentProjects.find((project) => project.id === projId);
+          if (match) setSelectedProject(match);
         }}
       />
 
@@ -471,10 +441,7 @@ export default function App() {
         isOpen={is3DMapOpen}
         onClose={() => setIs3DMapOpen(false)}
         initialArchipelago={initialArchipelagoForMap}
-        onSelectProjectFromProvince={(projName) => {
-          const match = LATEST_PROJECTS.find((p) => p.title.includes(projName)) || LATEST_PROJECTS[0];
-          setSelectedProject(match);
-        }}
+        onSelectProject={(project) => setSelectedProject(project)}
         onAskAIAboutProvince={(provName) => {
           setPreselectedPoliticianForAI(provName);
           setIsAIAssistantOpen(true);
@@ -484,6 +451,10 @@ export default function App() {
       {/* Feature B: Project Accountability Tracker */}
       <ProjectTrackerModal
         project={selectedProject}
+        officials={selectedProject?.officials.flatMap(({ id, role }) => {
+          const official = livePoliticians.find((person) => person.id === id);
+          return official ? [{ id, name: official.name, role }] : [];
+        }) ?? []}
         onClose={() => setSelectedProject(null)}
       />
 
@@ -525,6 +496,7 @@ export default function App() {
         isOpen={isGateModalOpen}
         onClose={closeGateModal}
         challenge={challenge}
+        smsCodeRequired={smsCodeRequired}
         pendingVote={pendingVote}
         error={gateError}
         isSubmitting={isSubmitting}

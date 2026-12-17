@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import { PhilippineSunLogo } from './PhilippineSunLogo';
 import { Politician } from '../types';
+import { governmentProjects } from '../data/transparency';
 
 interface NavbarProps {
   activeTab: string;
@@ -43,12 +44,11 @@ export const Navbar: React.FC<NavbarProps> = ({
   const [searchQuery, setSearchQuery] = useState('');
   const [searchFocused, setSearchFocused] = useState(false);
 
-  const projectAndAgencyItems = [
-    { type: 'Project', name: 'Cebu Provincial Hospital Expansion', sub: '₱450M · Health' },
-    { type: 'Project', name: 'Rural Road Improvement Project', sub: '₱1.12B · Danao' },
-    { type: 'Location', name: 'Cebu Province', sub: '742 Projects' },
-    { type: 'Agency', name: 'DPWH - Department of Public Works', sub: 'National Infra' }
-  ];
+  const projectItems = governmentProjects.map((project) => ({
+    type: 'Project',
+    name: project.title,
+    sub: [project.contractId, project.sector, project.location].filter(Boolean).join(' · '),
+  }));
 
   const q = searchQuery.toLowerCase().trim();
   const matchedPols = q
@@ -74,7 +74,7 @@ export const Navbar: React.FC<NavbarProps> = ({
 
   const suggestions = [
     ...matchedPols,
-    ...projectAndAgencyItems.filter(
+    ...projectItems.filter(
       (item) => !q || item.name.toLowerCase().includes(q) || item.sub.toLowerCase().includes(q)
     )
   ].slice(0, 7);

@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { Politician } from '../../types';
 import { CitizenFeedbackItem, VoteChoice } from '../../hooks/useSentimentStream';
+import { sentimentPercent } from '../../data/sentiment';
 
 interface CitizenSentimentModalProps {
   isOpen: boolean;
@@ -51,12 +52,9 @@ export const CitizenSentimentModal: React.FC<CitizenSentimentModalProps> = ({
   const concernedVotes = politician.sentiment.corruptVotes || 0;
   const undecidedVotes = politician.sentiment.undecidedVotes || 0;
 
-  const supportivePercent =
-    totalResponses > 0 ? Math.round((supportiveVotes / totalResponses) * 100) : 0;
-  const concernedPercent =
-    totalResponses > 0 ? Math.round((concernedVotes / totalResponses) * 100) : 0;
-  const undecidedPercent =
-    totalResponses > 0 ? Math.max(0, 100 - supportivePercent - concernedPercent) : 0;
+  const supportivePercent = sentimentPercent(supportiveVotes, totalResponses);
+  const concernedPercent = sentimentPercent(concernedVotes, totalResponses);
+  const undecidedPercent = sentimentPercent(undecidedVotes, totalResponses);
 
   const history = politician.sentiment.history || [];
 

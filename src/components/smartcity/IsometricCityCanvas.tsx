@@ -9,14 +9,11 @@ export interface SelectedBuildingInfo {
   height: number;
   occupancy: string;
   energyRating: string;
-  projectBudget: string;
-  contractor: string;
-  status: string;
   position: [number, number, number];
 }
 
 interface IsometricCityCanvasProps {
-  activeLayer: 'all' | 'traffic' | 'energy' | 'air' | 'budget';
+  activeLayer: 'all' | 'traffic' | 'energy' | 'air';
   selectedCity: string;
   onBuildingSelect: (building: SelectedBuildingInfo | null) => void;
   isCinematic: boolean;
@@ -58,9 +55,6 @@ export const IsometricCityCanvas: React.FC<IsometricCityCanvasProps> = ({
           height: 12,
           occupancy: '96% (480 Researchers & Rangers)',
           energyRating: '100% Off-Grid Solar & Biomass',
-          projectBudget: '₱ 820 Million',
-          contractor: 'Palawan Sustainable Eco-Architecture JV',
-          status: 'Operational · UNESCO Biosphere Hub',
           position: [0, 7, 0]
         },
         {
@@ -70,9 +64,6 @@ export const IsometricCityCanvas: React.FC<IsometricCityCanvasProps> = ({
           height: 22,
           occupancy: '85% (Marine IoT Labs)',
           energyRating: 'Net-Positive Marine Wave Microgrid',
-          projectBudget: '₱ 1.40 Billion',
-          contractor: 'Oceanic Research & Infra Corp.',
-          status: 'Active Oceanic Monitoring',
           position: [-10, 14, -8]
         },
         {
@@ -82,9 +73,6 @@ export const IsometricCityCanvas: React.FC<IsometricCityCanvasProps> = ({
           height: 32,
           occupancy: '100% Coastal Disaster Radar Mesh',
           energyRating: 'Self-Sustaining Hybrid Array',
-          projectBudget: '₱ 450 Million',
-          contractor: 'Philippine Archipelagic Telecom',
-          status: 'Active Node #09-Palawan',
           position: [12, 17, -12]
         },
         {
@@ -94,9 +82,6 @@ export const IsometricCityCanvas: React.FC<IsometricCityCanvasProps> = ({
           height: 10,
           occupancy: '90% (250 Bed Capacity)',
           energyRating: 'Critical Continuous Microgrid',
-          projectBudget: '₱ 620 Million',
-          contractor: 'MIMAROPA Health Builders',
-          status: 'Active Island Care',
           position: [12, 6, 8]
         },
         {
@@ -106,9 +91,6 @@ export const IsometricCityCanvas: React.FC<IsometricCityCanvasProps> = ({
           height: 8,
           occupancy: '12,000 Capacity Amphitheater',
           energyRating: 'Natural Canopy Passive Cooling',
-          projectBudget: '₱ 1.10 Billion',
-          contractor: 'Eco-Archipelago Timber Works',
-          status: 'Completed Milestone',
           position: [-14, 4, 10]
         },
         {
@@ -118,9 +100,6 @@ export const IsometricCityCanvas: React.FC<IsometricCityCanvasProps> = ({
           height: 6,
           occupancy: '35,000 Daily Passengers',
           energyRating: 'Solar Induction Sea-Catamaran Charging',
-          projectBudget: '₱ 1.85 Billion',
-          contractor: 'Puerto Princesa Green Maritime Port',
-          status: 'Operational Eco-Port',
           position: [4, 3, 14]
         }
       ];
@@ -135,9 +114,6 @@ export const IsometricCityCanvas: React.FC<IsometricCityCanvasProps> = ({
           height: 14,
           occupancy: '93% (1,650 Personnel)',
           energyRating: 'LEED Gold · Mount Apo Geothermal Powered',
-          projectBudget: '₱ 2.10 Billion',
-          contractor: 'Mindanao Master Infra Consortium',
-          status: 'Operational · COA Verified',
           position: [0, 7, 0]
         },
         {
@@ -147,9 +123,6 @@ export const IsometricCityCanvas: React.FC<IsometricCityCanvasProps> = ({
           height: 26,
           occupancy: '90% (4,200 Tech & Agro Workers)',
           energyRating: 'Class A Geothermal-Fed Microgrid',
-          projectBudget: '₱ 3.40 Billion',
-          contractor: 'Davao Prime Engineering Group',
-          status: 'Active Logistics & Software Hub',
           position: [-10, 14, -8]
         },
         {
@@ -159,9 +132,6 @@ export const IsometricCityCanvas: React.FC<IsometricCityCanvasProps> = ({
           height: 36,
           occupancy: '100% Cross-Island Optical Mesh',
           energyRating: 'Self-Sustaining Solar-Battery Array',
-          projectBudget: '₱ 750 Million',
-          contractor: 'National Broadband Southern Core',
-          status: 'Active Node #08-MIN',
           position: [12, 17, -12]
         },
         {
@@ -171,9 +141,6 @@ export const IsometricCityCanvas: React.FC<IsometricCityCanvasProps> = ({
           height: 12,
           occupancy: '95% (600 Bed Capacity)',
           energyRating: 'Critical Resilience Microgrid',
-          projectBudget: '₱ 1.25 Billion',
-          contractor: 'Mindanao Medical Builders JV',
-          status: 'Operational Tertiary Hospital',
           position: [12, 6, 8]
         },
         {
@@ -183,9 +150,6 @@ export const IsometricCityCanvas: React.FC<IsometricCityCanvasProps> = ({
           height: 9,
           occupancy: '30,000 Capacity Modern Arena',
           energyRating: 'Net-Zero Solar Dome Array',
-          projectBudget: '₱ 4.80 Billion',
-          contractor: 'Southern Sports Infra Builders',
-          status: 'Completed Milestone',
           position: [-14, 4, 10]
         },
         {
@@ -195,9 +159,6 @@ export const IsometricCityCanvas: React.FC<IsometricCityCanvasProps> = ({
           height: 6,
           occupancy: '140,000 Daily Commuters',
           energyRating: 'Fast Electric Bus Induction Loop',
-          projectBudget: '₱ 3.20 Billion',
-          contractor: 'Mindanao Transit Infrastructure Corp.',
-          status: 'Operational Transit Axis',
           position: [4, 3, 14]
         }
       ];
@@ -212,9 +173,6 @@ export const IsometricCityCanvas: React.FC<IsometricCityCanvasProps> = ({
           height: 16,
           occupancy: '95% (2,800 Civil Servants)',
           energyRating: 'LEED Platinum · Microgrid Synced',
-          projectBudget: '₱ 5.20 Billion',
-          contractor: 'Luzon Premier Civic Builders',
-          status: 'Operational · Full Transparency Audit',
           position: [0, 7, 0]
         },
         {
@@ -224,9 +182,6 @@ export const IsometricCityCanvas: React.FC<IsometricCityCanvasProps> = ({
           height: 32,
           occupancy: '94% (6,500 Fintech Specialists)',
           energyRating: 'Smart Glass Automated Solar Tracking',
-          projectBudget: '₱ 7.60 Billion',
-          contractor: 'Megawide Capital Engineering',
-          status: 'National Fintech Core',
           position: [-10, 14, -8]
         },
         {
@@ -236,9 +191,6 @@ export const IsometricCityCanvas: React.FC<IsometricCityCanvasProps> = ({
           height: 38,
           occupancy: '100% Backbone Data Exchange',
           energyRating: 'Redundant Hydrogen Fuel Cell & Solar',
-          projectBudget: '₱ 980 Million',
-          contractor: 'National Fiber Transmission Co.',
-          status: 'Active Node #01-NCR',
           position: [12, 17, -12]
         },
         {
@@ -248,9 +200,6 @@ export const IsometricCityCanvas: React.FC<IsometricCityCanvasProps> = ({
           height: 14,
           occupancy: '96% (800 Bed Capacity)',
           energyRating: 'Emergency Dual-Grid Microgrid',
-          projectBudget: '₱ 2.40 Billion',
-          contractor: 'National Health Infrastructure JV',
-          status: 'Operational Quad-Tower Complex',
           position: [12, 6, 8]
         },
         {
@@ -260,9 +209,6 @@ export const IsometricCityCanvas: React.FC<IsometricCityCanvasProps> = ({
           height: 10,
           occupancy: '45,000 Capacity Stadium',
           energyRating: 'Photovoltaic Kinetic Roof',
-          projectBudget: '₱ 6.80 Billion',
-          contractor: 'Clark Sports Development Consortium',
-          status: 'Operational SEA Games Venue',
           position: [-14, 4, 10]
         },
         {
@@ -272,9 +218,6 @@ export const IsometricCityCanvas: React.FC<IsometricCityCanvasProps> = ({
           height: 7,
           occupancy: '380,000 Daily Passengers',
           energyRating: 'Regenerative Braking Substation Grid',
-          projectBudget: '₱ 12.5 Billion',
-          contractor: 'Philippine-Japan Metro Subway JV',
-          status: 'Phase 1 Active Operations',
           position: [4, 3, 14]
         }
       ];
@@ -289,9 +232,6 @@ export const IsometricCityCanvas: React.FC<IsometricCityCanvasProps> = ({
         height: 14,
         occupancy: '94% (1,420 Personnel)',
         energyRating: 'LEED Gold · 78% Solar Powered',
-        projectBudget: '₱ 1.45 Billion',
-        contractor: 'Philippine National Infra & Restoration Consortium',
-        status: 'Operational · COA Verified',
         position: [0, 7, 0]
       },
       {
@@ -301,9 +241,6 @@ export const IsometricCityCanvas: React.FC<IsometricCityCanvasProps> = ({
         height: 28,
         occupancy: '88% (3,800 Tech Workers)',
         energyRating: 'Class A High-Efficiency Microgrid',
-        projectBudget: '₱ 3.80 Billion',
-        contractor: 'Megawide Prime Engineering JV',
-        status: 'Active Commercial Hub',
         position: [-10, 14, -8]
       },
       {
@@ -313,9 +250,6 @@ export const IsometricCityCanvas: React.FC<IsometricCityCanvasProps> = ({
         height: 34,
         occupancy: '100% Telecom Network Mesh',
         energyRating: 'Self-Sustaining Solar-Battery Array',
-        projectBudget: '₱ 620 Million',
-        contractor: 'National Fiber & Telecom Logistics',
-        status: 'Active Node #04-PH',
         position: [12, 17, -12]
       },
       {
@@ -325,9 +259,6 @@ export const IsometricCityCanvas: React.FC<IsometricCityCanvasProps> = ({
         height: 12,
         occupancy: '92% (500 Bed Capacity)',
         energyRating: 'Critical Continuous Microgrid',
-        projectBudget: '₱ 850 Million',
-        contractor: 'Visayas Prime Medical Builders',
-        status: 'Operational Tertiary Hospital',
         position: [12, 6, 8]
       },
       {
@@ -337,9 +268,6 @@ export const IsometricCityCanvas: React.FC<IsometricCityCanvasProps> = ({
         height: 8,
         occupancy: '25,000 Capacity Dynamic Venue',
         energyRating: 'Net-Zero Solar Roof Array',
-        projectBudget: '₱ 4.10 Billion',
-        contractor: 'Archipelago Sports Infra Corp.',
-        status: 'Completed Milestone',
         position: [-14, 4, 10]
       },
       {
@@ -349,9 +277,6 @@ export const IsometricCityCanvas: React.FC<IsometricCityCanvasProps> = ({
         height: 6,
         occupancy: '120,000 Daily Passengers',
         energyRating: 'Electric Fleet Induction Charging',
-        projectBudget: '₱ 2.30 Billion',
-        contractor: 'Metro Cebu BRT Builders',
-        status: 'Active Public Transit Corridor',
         position: [4, 3, 14]
       }
     ];
@@ -1100,7 +1025,7 @@ export const IsometricCityCanvas: React.FC<IsometricCityCanvasProps> = ({
       trafficGroupRef.current.visible = activeLayer === 'all' || activeLayer === 'traffic';
     }
     if (networkGroupRef.current) {
-      networkGroupRef.current.visible = activeLayer === 'all' || activeLayer === 'energy' || activeLayer === 'budget';
+      networkGroupRef.current.visible = activeLayer === 'all' || activeLayer === 'energy';
     }
   }, [activeLayer]);
 

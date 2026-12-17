@@ -1,166 +1,84 @@
-import React, { useState } from 'react';
-import { Search, MapPin, Building2, Calendar, Filter, ArrowRight } from 'lucide-react';
-import { GovernmentProject, SectorType, ProjectStatus } from '../../types';
-import { LATEST_PROJECTS } from '../../data/mockData';
+import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { ArrowRight, BadgeCheck, Building2, ClipboardList, FilePlus2, MapPin, Paperclip, Search, ShieldCheck, X } from 'lucide-react';
+import { formatProjectAmount, governmentProjects, type GovernmentProject } from '../../data/transparency';
 
-interface ProjectsViewProps {
-  onSelectProject: (project: GovernmentProject) => void;
+type Report = { id: string; projectId: string; status: string; description: string; createdAt: string; evidence: { id: string; name: string; size: number }[]; verification?: { reviewer: string; note: string; verifiedAt: string } };
+const labels: Record<string, string> = { incomplete: 'Not yet complete', not_started: 'Not being done', pending: 'Pending', abandoned: 'Possibly abandoned', completed: 'Completed' };
+const sectors = [...new Set(governmentProjects.map(p => p.sector))].sort();
+const input = 'w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-900 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100';
+const date = (value: string) => new Date(value).toLocaleDateString('en-PH', { day: 'numeric', month: 'short', year: 'numeric' });
+function encode(file: File): Promise<string> {
+  return new Promise((resolve, reject) => { const reader = new FileReader(); reader.onload = () => resolve(String(reader.result).split(',')[1]); reader.onerror = reject; reader.readAsDataURL(file); });
 }
 
-export const ProjectsView: React.FC<ProjectsViewProps> = ({ onSelectProject }) => {
-  const [sectorFilter, setSectorFilter] = useState<string>('All');
-  const [statusFilter, setStatusFilter] = useState<string>('All');
-  const [search, setSearch] = useState<string>('');
-
-  const filtered = LATEST_PROJECTS.filter((proj) => {
-    const matchesSector = sectorFilter === 'All' || proj.sector === sectorFilter;
-    const matchesStatus = statusFilter === 'All' || proj.status === statusFilter;
-    const matchesSearch =
-      proj.title.toLowerCase().includes(search.toLowerCase()) ||
-      proj.location.toLowerCase().includes(search.toLowerCase()) ||
-      proj.implementingAgency.toLowerCase().includes(search.toLowerCase());
-    return matchesSector && matchesStatus && matchesSearch;
-  });
-
+export function ProjectsView({ onSelectProject }: { onSelectProject: (project: GovernmentProject) => void }) {
+  const [search, setSearch] = useState('');
+  const [sector, setSector] = useState('');
+  const [reports, setReports] = useState<Report[]>([]);
+  const [available, setAvailable] = useState(false);
+  const [loadError, setLoadError] = useState(false);
+  const [selected, setSelected] = useState<GovernmentProject | null>(null);
+  const [status, setStatus] = useState('incomplete');
+  const [description, setDescription] = useState('');
+  const [files, setFiles] = useState<File[]>([]);
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState('');
+  const [verifyId, setVerifyId] = useState<string | null>(null);
+  const [reviewer, setReviewer] = useState('');
+  const [note, setNote] = useState('');
+  const [key, setKey] = useState('');
+  const refresh = useCallback(async () => {
+    try { const response = await fetch('/api/project-reports'); if (!response.ok) throw new Error(); const data = await response.json(); setReports(data.reports); setAvailable(data.verificationAvailable); setLoadError(false); }
+    catch { setLoadError(true); }
+  }, []);
+  useEffect(() => { void refresh(); const timer = window.setInterval(refresh, 15000); return () => window.clearInterval(timer); }, [refresh]);
+  const query = search.trim().toLowerCase();
+  const projects = governmentProjects.filter(p => (!sector || p.sector === sector) && [p.title, p.location, p.agency, p.contractId, p.status].some(v => v?.toLowerCase().includes(query)));
+  async function submit(event: FormEvent) {
+    event.preventDefault(); if (!selected || busy) return;
+    setMessage('');
+    if (files.length > 3 || files.some(f => f.size > 5 * 1024 * 1024)) { setMessage('Choose up to three files, each no larger than 5 MB.'); return; }
+    setBusy(true);
+    try {
+      const evidence = await Promise.all(files.map(async f => ({ name: f.name, data: await encode(f) })));
+      const response = await fetch('/api/project-reports', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ projectId: selected.id, status, description, evidence }) });
+      const data = await response.json(); if (!response.ok) throw new Error(data.error);
+      setDescription(''); setFiles([]); setSelected(null); setMessage('Your report was submitted and is awaiting official verification.'); await refresh();
+    } catch (error) { setMessage(error instanceof Error ? error.message : 'Could not submit the report.'); } finally { setBusy(false); }
+  }
+  async function verify(event: FormEvent) {
+    event.preventDefault(); if (!verifyId || busy) return; setBusy(true); setMessage('');
+    try {
+      const response = await fetch(`/api/project-reports/${verifyId}/verify`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ reviewer, note, key }) });
+      const data = await response.json(); if (!response.ok) throw new Error(data.error);
+      setVerifyId(null); setKey(''); setNote(''); setReviewer(''); setMessage('Report marked as verified.'); await refresh();
+    } catch (error) { setMessage(error instanceof Error ? error.message : 'Verification failed.'); } finally { setBusy(false); }
+  }
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
-      {/* Directory Header */}
-      <div className="bg-white p-6 rounded-3xl border border-slate-200/90 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-black text-[#102A56] tracking-tight">
-            Government Infrastructure & Program Directory
-          </h1>
-          <p className="text-xs text-slate-500 font-medium mt-1">
-            Track physical progress vs documented financial accomplishments under DPWH, DOH, DepEd, and LGUs.
-          </p>
+    <main className="mx-auto max-w-7xl space-y-8 px-4 py-8 sm:px-6 lg:px-8">
+      <header className="relative overflow-hidden rounded-[2rem] bg-[#102750] px-6 py-9 text-white sm:px-10 sm:py-11">
+        <div className="absolute -right-16 -top-28 size-80 rounded-full border-[55px] border-white/[0.04]" aria-hidden="true" />
+        <div className="relative max-w-3xl"><p className="mb-3 text-xs font-bold uppercase tracking-[.2em] text-cyan-200">Public accountability / Project monitoring</p>
+          <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">Government project tracker</h1>
+          <p className="mt-4 max-w-2xl text-sm leading-7 text-blue-100 sm:text-base">Follow published project records and share what you see on the ground. Citizen reports and official verification sit alongside the original source.</p>
+          <div className="mt-7 flex flex-wrap gap-3 text-sm"><span className="rounded-full border border-white/20 bg-white/10 px-4 py-2"><strong>{governmentProjects.length}</strong> project records</span><span className="rounded-full border border-white/20 bg-white/10 px-4 py-2"><strong>{reports.length}</strong> citizen reports</span><span className="rounded-full border border-white/20 bg-white/10 px-4 py-2"><strong>{reports.filter(r => r.verification).length}</strong> verified reports</span></div>
         </div>
-
-        {/* Search */}
-        <div className="flex items-center bg-slate-100 rounded-full border border-slate-200 px-3.5 py-2 text-xs text-slate-700 w-72">
-          <Search className="w-4 h-4 text-slate-400 mr-2 shrink-0" />
-          <input
-            type="text"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search project by title or location..."
-            className="bg-transparent border-none outline-none w-full text-xs"
-          />
-        </div>
-      </div>
-
-      {/* Filter Chips Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-3 bg-white p-4 rounded-2xl border border-slate-200 text-xs">
-        {/* Sector Tabs */}
-        <div className="flex flex-wrap items-center gap-1.5">
-          <span className="font-bold text-slate-400 mr-1">Sector:</span>
-          {(['All', 'Infrastructure', 'Health', 'Education', 'Agriculture'] as const).map((sec) => (
-            <button
-              key={sec}
-              onClick={() => setSectorFilter(sec)}
-              className={`px-3 py-1 rounded-lg font-bold transition-all ${
-                sectorFilter === sec
-                  ? 'bg-[#0757D9] text-white shadow-2xs'
-                  : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-              }`}
-            >
-              {sec}
-            </button>
-          ))}
-        </div>
-
-        {/* Status Tabs */}
-        <div className="flex flex-wrap items-center gap-1.5">
-          <span className="font-bold text-slate-400 mr-1">Status:</span>
-          {(['All', 'In Progress', 'Ongoing', 'Pending', 'Delayed'] as const).map((stat) => (
-            <button
-              key={stat}
-              onClick={() => setStatusFilter(stat)}
-              className={`px-3 py-1 rounded-lg font-bold transition-all ${
-                statusFilter === stat
-                  ? 'bg-slate-800 text-white shadow-2xs'
-                  : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-              }`}
-            >
-              {stat}
-            </button>
-          ))}
-        </div>
-      </div>
-
-      {/* Grid of Projects */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-        {filtered.map((proj) => (
-          <div
-            key={proj.id}
-            onClick={() => onSelectProject(proj)}
-            className="bg-white rounded-3xl border border-slate-200/90 shadow-sm hover:shadow-lg transition-all duration-200 overflow-hidden flex flex-col justify-between cursor-pointer group"
-          >
-            {/* Top Thumbnail with Status Banner */}
-            <div className="relative h-48 bg-slate-100 overflow-hidden">
-              <img
-                src={proj.thumbnailUrl}
-                alt={proj.title}
-                className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
-                referrerPolicy="no-referrer"
-              />
-              <div className="absolute top-3 left-3 bg-black/75 backdrop-blur-md text-white text-[11px] font-bold px-2.5 py-1 rounded-lg flex items-center gap-1.5">
-                <MapPin className="w-3.5 h-3.5 text-blue-400" />
-                <span>{proj.location}</span>
-              </div>
-              <div className="absolute top-3 right-3 bg-white/95 backdrop-blur-md text-slate-900 text-xs font-black px-3 py-1 rounded-full shadow-md">
-                {proj.status}
-              </div>
-            </div>
-
-            {/* Body */}
-            <div className="p-6 space-y-4 flex-1 flex flex-col justify-between">
-              <div>
-                <h3 className="text-base font-extrabold text-[#102A56] group-hover:text-[#0757D9] transition-colors">
-                  {proj.title}
-                </h3>
-                <p className="text-xs text-slate-500 mt-1 line-clamp-2 leading-relaxed">
-                  {proj.description}
-                </p>
-
-                {/* Financial and Progress Details */}
-                <div className="grid grid-cols-2 gap-2 mt-4 pt-4 border-t border-slate-100 text-xs">
-                  <div>
-                    <span className="text-[10px] text-slate-400 font-bold block">Approved Budget</span>
-                    <span className="font-extrabold text-[#102A56] tabular-nums text-sm">
-                      ₱ {proj.budget.toLocaleString()}
-                    </span>
-                  </div>
-                  <div>
-                    <span className="text-[10px] text-slate-400 font-bold block">Allocated / Released</span>
-                    <span className="font-bold text-slate-700 tabular-nums text-sm">
-                      ₱ {proj.allocatedAmount.toLocaleString()}
-                    </span>
-                  </div>
-                </div>
-
-                {/* Progress Bar */}
-                <div className="mt-4 space-y-1">
-                  <div className="flex items-center justify-between text-xs font-bold text-slate-700">
-                    <span>Physical Progress</span>
-                    <span className="text-[#0757D9]">{proj.completionPercentage}%</span>
-                  </div>
-                  <div className="h-2 w-full bg-slate-100 rounded-full overflow-hidden">
-                    <div
-                      style={{ width: `${proj.completionPercentage}%` }}
-                      className="h-full bg-gradient-to-r from-blue-500 to-[#0757D9] rounded-full"
-                    />
-                  </div>
-                </div>
-              </div>
-
-              {/* Footer */}
-              <div className="pt-3 border-t border-slate-100 flex items-center justify-between text-xs font-bold text-[#0757D9]">
-                <span>Compare Dated Inspection Photos & Contract →</span>
-              </div>
-            </div>
-          </div>
-        ))}
-      </div>
-    </div>
+      </header>
+      {message && <div role="status" className={`${selected || verifyId ? 'fixed bottom-5 left-1/2 z-[110] w-[calc(100%-2rem)] max-w-lg -translate-x-1/2 shadow-lg' : ''} rounded-xl border border-blue-200 bg-blue-50 px-4 py-3 text-sm text-blue-900`}>{message}</div>}
+      {loadError && <div role="alert" className="rounded-xl bg-amber-50 p-4 text-sm text-amber-900">Citizen reports are temporarily unavailable. Please try again later.</div>}
+      <section aria-labelledby="directory-title" className="space-y-5">
+        <div className="flex flex-wrap items-end justify-between gap-3"><div><p className="text-xs font-bold uppercase tracking-[.16em] text-blue-700">Explore the records</p><h2 id="directory-title" className="mt-1 text-2xl font-bold text-slate-900">Projects in focus</h2><p className="mt-1 text-sm text-slate-500">Select a project to explore its source or submit an update.</p></div><span className="text-sm text-slate-500">{projects.length} of {governmentProjects.length} projects</span></div>
+        <div className="grid gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:grid-cols-[1fr_220px]"><label className="relative"><span className="sr-only">Search projects</span><Search className="absolute left-4 top-3.5 size-4 text-slate-400"/><input className={`${input} pl-11`} value={search} onChange={e => setSearch(e.target.value)} placeholder="Search by project, place or contract" /></label><label><span className="sr-only">Filter by sector</span><select className={input} value={sector} onChange={e => setSector(e.target.value)}><option value="">All sectors</option>{sectors.map(s => <option key={s}>{s}</option>)}</select></label></div>
+        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">{projects.map(project => { const count = reports.filter(r => r.projectId === project.id).length; return <article key={project.id} className="flex flex-col rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition hover:border-blue-200 hover:shadow-md"><div className="flex items-start justify-between gap-3"><span className="rounded-lg bg-blue-50 px-2.5 py-1 text-xs font-bold text-blue-800">{project.sector}</span><span className="text-xs font-medium text-slate-500">{count} {count === 1 ? 'report' : 'reports'}</span></div><h3 className="mt-4 text-lg font-bold leading-snug text-slate-900">{project.title}</h3><p className="mt-2 flex items-start gap-1.5 text-sm text-slate-500"><MapPin className="mt-0.5 size-4 shrink-0"/>{project.location}</p><div className="mt-5 rounded-xl bg-slate-50 p-3"><p className="text-[11px] font-bold uppercase tracking-wide text-slate-500">Publisher-reported status</p><p className="mt-1 text-sm font-semibold text-slate-800">{project.status}{project.progress != null ? ` · ${project.progress}%` : ''}</p><p className="mt-1 text-xs text-slate-500">{formatProjectAmount(project)}</p></div><div className="mt-5 flex flex-wrap gap-2 border-t border-slate-100 pt-4"><button onClick={() => { setSelected(project); setDescription(''); setFiles([]); setMessage(''); }} className="inline-flex items-center gap-2 rounded-xl bg-[#15386e] px-4 py-2.5 text-sm font-bold text-white hover:bg-blue-900"><FilePlus2 className="size-4"/> Report update</button><button onClick={() => onSelectProject(project)} className="inline-flex items-center gap-1 px-2 text-sm font-bold text-blue-800 hover:underline">View record <ArrowRight className="size-4"/></button></div></article>; })}</div>
+        {!projects.length && <p className="rounded-2xl bg-white p-6 text-sm text-slate-500">No projects match your search.</p>}
+      </section>
+      <section aria-labelledby="reports-title" className="space-y-5 rounded-[2rem] border border-slate-200 bg-slate-50 p-5 sm:p-8"><div className="flex flex-wrap justify-between gap-3"><div><p className="text-xs font-bold uppercase tracking-[.16em] text-blue-700">Community observations</p><h2 id="reports-title" className="mt-1 text-2xl font-bold text-slate-900">Citizen reports</h2><p className="mt-2 max-w-2xl text-sm leading-6 text-slate-600">Reports are public claims, not changes to the publisher’s project status. An authorized reviewer can verify an individual report after checking its evidence.</p></div><ClipboardList className="size-9 text-blue-300"/></div>
+        {!available && <p className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">Official verification is not configured yet. Reports can still be submitted.</p>}
+        {reports.length === 0 && !loadError && <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center"><Building2 className="mx-auto size-8 text-slate-300"/><h3 className="mt-3 font-bold text-slate-800">No reports yet</h3><p className="mt-1 text-sm text-slate-500">Choose a project above to share the first observation.</p></div>}
+        <div className="space-y-4">{reports.map(report => { const project = governmentProjects.find(p => p.id === report.projectId); return <article key={report.id} className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"><div className="flex flex-wrap items-start justify-between gap-3"><div><p className="text-xs font-bold uppercase tracking-wide text-blue-700">{labels[report.status] || report.status}</p><h3 className="mt-1 font-bold text-slate-900">{project?.title || 'Project'}</h3><p className="mt-1 text-xs text-slate-500">Submitted {date(report.createdAt)}</p></div><span className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-bold ${report.verification ? 'bg-emerald-50 text-emerald-800' : 'bg-amber-50 text-amber-800'}`}>{report.verification ? <><BadgeCheck className="size-4"/> Verified by official</> : 'Awaiting verification'}</span></div><p className="mt-4 whitespace-pre-wrap break-words text-sm leading-6 text-slate-700">{report.description}</p>{report.evidence.length > 0 && <div className="mt-4 flex flex-wrap gap-2">{report.evidence.map(file => <a key={file.id} href={`/api/project-reports/evidence/${file.id}`} className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold text-blue-800 hover:bg-blue-50"><Paperclip className="size-3.5"/>{file.name}</a>)}</div>}{report.verification && <div className="mt-4 rounded-xl bg-emerald-50 p-4 text-sm text-emerald-950"><p className="font-bold">Reviewed by {report.verification.reviewer} · {date(report.verification.verifiedAt)}</p><p className="mt-1 whitespace-pre-wrap break-words">{report.verification.note}</p></div>}{!report.verification && <button disabled={!available} onClick={() => { setVerifyId(report.id); setMessage(''); }} className="mt-4 inline-flex items-center gap-1.5 text-sm font-bold text-blue-800 hover:underline disabled:cursor-not-allowed disabled:text-slate-400"><ShieldCheck className="size-4"/> Verify report</button>}</article>; })}</div>
+      </section>
+      {selected && <div className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/70 p-4" role="dialog" aria-modal="true" aria-labelledby="report-form-title"><form onSubmit={submit} className="max-h-[90vh] w-full max-w-xl space-y-4 overflow-y-auto rounded-2xl bg-white p-6 shadow-2xl"><div className="flex items-start justify-between gap-3"><div><p className="text-xs font-bold uppercase tracking-wider text-blue-700">Community report</p><h2 id="report-form-title" className="mt-1 text-xl font-bold text-slate-900">Share a project update</h2><p className="mt-1 text-sm text-slate-500">{selected.title}</p></div><button type="button" aria-label="Close" onClick={() => setSelected(null)}><X className="size-5"/></button></div><label className="block space-y-1.5 text-sm font-bold text-slate-700">What did you observe?<select className={input} value={status} onChange={e => setStatus(e.target.value)}>{Object.entries(labels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label><label className="block space-y-1.5 text-sm font-bold text-slate-700">Describe your observation<textarea required minLength={20} maxLength={2000} rows={5} className={input} value={description} onChange={e => setDescription(e.target.value)} placeholder="Describe what you saw, where and when. Avoid including personal information."/></label><label className="block space-y-1.5 text-sm font-bold text-slate-700">Add supporting evidence <span className="font-normal text-slate-500">(optional)</span><input className="block w-full text-sm font-normal" type="file" multiple accept="image/jpeg,image/png,image/webp,application/pdf,video/mp4,video/webm" onChange={e => setFiles(Array.from(e.target.files || []))}/><span className="block text-xs font-normal text-slate-500">Up to 3 files, 5 MB each. JPEG, PNG, WebP, PDF, MP4 or WebM. Files are publicly downloadable.</span></label><p className="text-xs leading-5 text-slate-500">Your report and attachments will be public. Please do not upload private or sensitive information.</p><button disabled={busy} className="w-full rounded-xl bg-[#15386e] px-4 py-3 text-sm font-bold text-white disabled:opacity-50">{busy ? 'Submitting…' : 'Submit report'}</button></form></div>}
+      {verifyId && <div className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/70 p-4" role="dialog" aria-modal="true" aria-labelledby="verify-title"><form onSubmit={verify} className="w-full max-w-lg space-y-4 rounded-2xl bg-white p-6 shadow-2xl"><div className="flex justify-between"><div><p className="text-xs font-bold uppercase tracking-wider text-emerald-700">Official review</p><h2 id="verify-title" className="mt-1 text-xl font-bold text-slate-900">Verify this report</h2></div><button type="button" aria-label="Close" onClick={() => { setVerifyId(null); setKey(''); }}><X className="size-5"/></button></div><p className="text-sm text-slate-600">Review the observation and evidence before confirming. Your name or office and review note will be public.</p><label className="block space-y-1 text-sm font-bold text-slate-700">Name or office<input required minLength={2} maxLength={100} value={reviewer} onChange={e => setReviewer(e.target.value)} className={input}/></label><label className="block space-y-1 text-sm font-bold text-slate-700">Verification note<textarea required minLength={10} maxLength={1000} value={note} onChange={e => setNote(e.target.value)} className={input} rows={3} placeholder="Explain what was checked and the outcome."/></label><label className="block space-y-1 text-sm font-bold text-slate-700">Official verification key<input required type="password" autoComplete="off" value={key} onChange={e => setKey(e.target.value)} className={input}/></label><button disabled={busy} className="w-full rounded-xl bg-emerald-700 px-4 py-3 text-sm font-bold text-white disabled:opacity-50">{busy ? 'Saving…' : 'Confirm verification'}</button></form></div>}
+    </main>
   );
-};
+}

@@ -16,7 +16,8 @@ import {
   Database
 } from 'lucide-react';
 import { Politician, PoliticianRoleCategory } from '../../types';
-import { FEATURED_POLITICIAN, OTHER_POLITICIANS } from '../../data/mockData';
+import { projectCoverageLabel } from '../../data/transparency';
+import { FEATURED_POLITICIAN, OTHER_POLITICIANS } from '../../data/directory';
 import { PoliticianAvatar } from '../PoliticianAvatar';
 
 interface PoliticiansViewProps {
@@ -414,7 +415,7 @@ export const PoliticiansView: React.FC<PoliticiansViewProps> = ({
                     <div className="p-2.5 bg-blue-50 rounded-xl">
                       <span className="text-[10px] text-blue-600 font-bold block">Tracked Projects</span>
                       <span className="font-extrabold text-blue-800 tabular-nums text-[11px]">
-                        {pol.totalProjects} Projects
+                        {projectCoverageLabel(pol.id)}
                       </span>
                     </div>
                   </div>
@@ -447,10 +448,14 @@ export const PoliticiansView: React.FC<PoliticiansViewProps> = ({
                   >
                     Pin to Dashboard
                   </button>
-                  <span className="text-[#0757D9] flex items-center gap-1">
-                    <span>Full Civic Dossier</span>
-                    <ChevronRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
-                  </span>
+                  <button type="button" onClick={(event) => {
+                    event.stopPropagation();
+                    onViewFullProfile(pol);
+                  }} aria-label={`View full profile of ${pol.name}`}
+                    className="flex min-h-11 items-center gap-1 text-[#0757D9] hover:underline">
+                    View full profile
+                    <ChevronRight aria-hidden="true" className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
+                  </button>
                 </div>
               </div>
             );

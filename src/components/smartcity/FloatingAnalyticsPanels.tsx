@@ -4,7 +4,6 @@ import {
   Zap,
   Wind,
   Users,
-  Coins,
   Activity,
   ArrowUpRight,
   ShieldCheck,
@@ -14,7 +13,7 @@ import {
 import { SelectedBuildingInfo } from './IsometricCityCanvas';
 
 interface FloatingAnalyticsPanelsProps {
-  activeLayer: 'all' | 'traffic' | 'energy' | 'air' | 'budget';
+  activeLayer: 'all' | 'traffic' | 'energy' | 'air';
   selectedBuilding: SelectedBuildingInfo | null;
   onCloseBuilding: () => void;
   selectedCity: string;
@@ -184,56 +183,10 @@ export const FloatingAnalyticsPanels: React.FC<FloatingAnalyticsPanelsProps> = (
               <span className="text-[10px] text-slate-400 font-bold block">Energy Efficiency</span>
               <span className="font-extrabold text-emerald-700 text-xs">{selectedBuilding.energyRating}</span>
             </div>
-            <div className="p-2.5 bg-blue-50/60 rounded-xl border border-blue-100">
-              <span className="text-[10px] text-blue-600 font-bold block">Civic Project Budget</span>
-              <span className="font-extrabold text-[#0757D9] text-xs tabular-nums">{selectedBuilding.projectBudget}</span>
-            </div>
-            <div className="p-2.5 bg-slate-50 rounded-xl border border-slate-100">
-              <span className="text-[10px] text-slate-400 font-bold block">COA Status</span>
-              <span className="font-bold text-slate-700 text-xs">{selectedBuilding.status}</span>
-            </div>
-          </div>
-
-          <div className="text-[11px] text-slate-500 pt-1 flex items-center justify-between border-t border-slate-100">
-            <span>Contractor: {selectedBuilding.contractor}</span>
-            <span className="text-[#0757D9] font-bold">PhilGEPS Certified Node</span>
           </div>
         </div>
       )}
 
-      {/* Bottom Floating City Budget & Civic Tracking Bar */}
-      {(activeLayer === 'all' || activeLayer === 'budget') && (
-        <div className="self-start pointer-events-auto bg-white/90 backdrop-blur-md border border-white/70 rounded-2xl p-3.5 shadow-xl shadow-blue-900/10 max-w-sm w-full">
-          <div className="flex items-center justify-between text-xs font-bold text-slate-800">
-            <span className="flex items-center gap-1.5 text-blue-700">
-              <Coins className="w-4 h-4" />
-              <span>{selectedCity} Smart Infrastructure Budget</span>
-            </span>
-            <span className="text-[10px] text-slate-500 font-semibold">FY 2026</span>
-          </div>
-
-          <div className="mt-2 flex items-baseline justify-between">
-            <span className="text-xl font-black text-[#102A56] tabular-nums">₱ 28.4 Billion</span>
-            <span className="text-[10px] text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded font-extrabold">
-              91.2% Disbursed
-            </span>
-          </div>
-
-          {/* Mini Donut / Category Strip */}
-          <div className="mt-2 h-2 w-full rounded-full overflow-hidden flex">
-            <div style={{ width: '45%' }} className="bg-[#0757D9]" title="Transit & Roads: 45%" />
-            <div style={{ width: '25%' }} className="bg-[#f59e0b]" title="Healthcare & Hospitals: 25%" />
-            <div style={{ width: '18%' }} className="bg-[#10b981]" title="5G Telecom & Energy: 18%" />
-            <div style={{ width: '12%' }} className="bg-[#818cf8]" title="Civic Parks & Green: 12%" />
-          </div>
-          <div className="mt-1 flex justify-between text-[9px] text-slate-500 font-bold">
-            <span className="text-blue-700">● Transit 45%</span>
-            <span className="text-amber-600">● Health 25%</span>
-            <span className="text-emerald-600">● Smart Grid 18%</span>
-            <span className="text-indigo-600">● Green 12%</span>
-          </div>
-        </div>
-      )}
     </div>
   );
 };

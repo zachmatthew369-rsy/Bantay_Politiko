@@ -12,7 +12,8 @@ import {
   Award
 } from 'lucide-react';
 import { Politician } from '../types';
-import { FEATURED_POLITICIAN, OTHER_POLITICIANS } from '../data/mockData';
+import { projectCoverageLabel } from '../data/transparency';
+import { FEATURED_POLITICIAN, OTHER_POLITICIANS } from '../data/directory';
 import { PoliticianAvatar } from './PoliticianAvatar';
 
 interface PoliticianSearchBarProps {
@@ -246,7 +247,7 @@ export const PoliticianSearchBar: React.FC<PoliticianSearchBarProps> = ({
                     <div className="flex items-center gap-4 shrink-0 text-right">
                       <div className="hidden sm:block">
                         <span className="text-[10px] text-slate-400 block font-medium">Projects Monitored</span>
-                        <span className="text-xs font-bold text-[#102A56]">{pol.totalProjects} Projects</span>
+                        <span className="text-xs font-bold text-[#102A56]">{projectCoverageLabel(pol.id)}</span>
                       </div>
 
                       <div className="hidden sm:block">

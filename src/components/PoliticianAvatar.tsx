@@ -7,6 +7,8 @@ interface PoliticianAvatarProps {
   roleCategory?: PoliticianRoleCategory;
   className?: string;
   showFlagAccent?: boolean;
+  isCrocodile?: boolean;
+  isShaking?: boolean;
 }
 
 const ROLE_GRADIENTS: Record<PoliticianRoleCategory, string> = {
@@ -38,24 +40,35 @@ export const PoliticianAvatar: React.FC<PoliticianAvatarProps> = ({
   roleCategory = 'Governor',
   className = 'w-20 h-24 rounded-2xl',
   showFlagAccent = false,
+  isCrocodile = false,
+  isShaking = false,
 }) => {
   const [imgFailed, setImgFailed] = useState(false);
   useEffect(() => {
     setImgFailed(false);
-  }, [avatarUrl]);
+  }, [avatarUrl, isCrocodile]);
   const initials = extractInitials(name);
   const gradient = ROLE_GRADIENTS[roleCategory] || ROLE_GRADIENTS.Governor;
 
-  if (avatarUrl && !imgFailed) {
+  const effectiveAvatarUrl = isCrocodile ? '/assets/crocodile_face.png' : avatarUrl;
+
+  if (effectiveAvatarUrl && !imgFailed) {
     return (
-      <div className={`relative overflow-hidden ${className}`}>
+      <div className={`relative overflow-hidden ${className} ${isShaking ? 'animate-chomp-shake' : ''}`}>
         <img
-          src={avatarUrl}
-          alt={name}
+          src={effectiveAvatarUrl}
+          alt={isCrocodile ? `Crocodile persona of ${name}` : name}
           onError={() => setImgFailed(true)}
-          className="w-full h-full object-cover object-top"
+          className={`w-full h-full object-cover object-top transition-all duration-300 ${
+            isCrocodile ? 'animate-croc-reveal scale-105' : ''
+          }`}
           referrerPolicy="no-referrer"
         />
+        {isCrocodile && (
+          <div className="absolute inset-x-0 bottom-0 py-0.5 bg-red-600/90 text-white text-[9px] font-black uppercase tracking-wider text-center flex items-center justify-center gap-0.5 shadow-sm">
+            <span>🐊 Buwaya Alert</span>
+          </div>
+        )}
       </div>
     );
   }

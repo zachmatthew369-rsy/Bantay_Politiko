@@ -174,13 +174,10 @@ def make_politician(
     biography: Optional[str] = None,
     achievements: Optional[List[str]] = None,
     saln_net_worth: str = "Filed per RA 6713 (CSC Archive)",
-    total_projects: Optional[int] = None,
-    total_budget: Optional[str] = None,
     pid: Optional[str] = None,
     avatar_url: Optional[str] = None,
     approval_bias: int = 64,
     verified_records: Optional[Dict[str, int]] = None,
-    associated_projects: Optional[List[Dict[str, Any]]] = None,
     pending_inquiries: Optional[List[Dict[str, Any]]] = None,
 ) -> Dict[str, Any]:
     clean_name = (
@@ -189,25 +186,6 @@ def make_politician(
         else f"{honorific} {name}".strip()
     )
     record_id = pid or make_id(role_category.lower().replace(" ", "-"), clean_name, jurisdiction)
-    h = int(hashlib.md5(record_id.encode("utf-8")).hexdigest()[:6], 16)
-    proj_count = (
-        total_projects
-        if total_projects is not None
-        else (
-            48 + (h % 65)
-            if role_category in ("Senator", "Congressman", "Governor")
-            else 14 + (h % 38)
-            if role_category == "Mayor"
-            else 5 + (h % 14)
-        )
-    )
-    budget_str = total_budget or (
-        f"₱ {1.2 + (h % 45) * 0.25:.1f} Billion"
-        if role_category in ("Governor", "Senator")
-        else f"₱ {180 + (h % 650)} Million"
-        if role_category in ("Congressman", "Mayor")
-        else f"₱ {12 + (h % 48)} Million"
-    )
     bio = biography or (
         f"{clean_name} serves as {position} for {jurisdiction} ({region}) for the {current_term} term, "
         f"overseeing public service delivery, local ordinances, and constituent programs verified via {source_name}."
@@ -233,8 +211,6 @@ def make_politician(
         "avatarUrl": avatar_url or "",
         "salnNetWorth": saln_net_worth,
         "salnYear": 2025,
-        "totalProjects": proj_count,
-        "totalBudgetAllocated": budget_str,
         "publicOfficeHistory": [f"{position} ({current_term})"],
         "committees": committees or [],
         "contactInfo": {
@@ -256,7 +232,6 @@ def make_politician(
         },
         "biography": bio,
         "achievements": default_achievements,
-        "associatedProjectsList": associated_projects or [],
         "pendingInquiriesList": pending_inquiries or [],
     }
 
@@ -533,8 +508,6 @@ def build_president_and_senators(reader: PdfReader) -> Tuple[List[Dict[str, Any]
             source_name="Office of the President / DBM 2025 Directory",
             source_url="https://www.president.gov.ph/",
             saln_net_worth="Filed per RA 6713 (Ombudsman Archive)",
-            total_projects=1248,
-            total_budget="₱ 6.326 Trillion (FY 2025 GAA)",
             biography=(
                 "His Excellency Ferdinand R. Marcos Jr. is the 17th President of the Philippines, serving as Head of State, "
                 "Head of Government, and Commander-in-Chief under the 1987 Constitution (2022–2028)."
@@ -543,10 +516,6 @@ def build_president_and_senators(reader: PdfReader) -> Tuple[List[Dict[str, Any]
                 "Signed the FY 2025 ₱6.326 Trillion General Appropriations Act (Build-Better-More & Bagong Pilipinas programs)",
                 "Signed Republic Act No. 12009 (New Government Procurement Act) updating RA 9184 for PhilGEPS open contracting",
                 "Implemented Kadiwa ng Pangulo food security hubs and regional specialty hospital expansion",
-            ],
-            associated_projects=[
-                {"id": "nat-1", "title": "Metro Manila Subway Phase 1", "location": "Valenzuela to NAIA, NCR", "budget": "₱ 488,000,000,000", "status": "In Progress", "completionPercentage": 45},
-                {"id": "nat-2", "title": "Bataan–Cavite Interlink Bridge", "location": "Bataan to Cavite", "budget": "₱ 175,000,000,000", "status": "Ongoing", "completionPercentage": 18},
             ],
             approval_bias=56,
         )
@@ -948,12 +917,6 @@ def build_governors(reader: PdfReader) -> List[Dict[str, Any]]:
                     f"Provincial Chief Executive of {prov} (Capital: {cap})",
                     "Directs provincial hospitals, farm-to-market road networks, and provincial DRRM operations",
                 ],
-                associated_projects=[
-                    {"id": "cebu-prov-hospital-expansion", "title": "Cebu Provincial Hospital Expansion", "location": "Cebu City, Cebu", "budget": "₱ 450,000,000", "status": "In Progress", "completionPercentage": 85},
-                    {"id": "rural-road-improvement-project", "title": "Rural Road Improvement Project", "location": "Danao, Cebu", "budget": "₱ 1,120,000,000", "status": "Ongoing", "completionPercentage": 40},
-                ] if is_cebu else [],
-                total_projects=742 if is_cebu else None,
-                total_budget="₱ 28.4 Billion" if is_cebu else None,
             )
         )
     return govs

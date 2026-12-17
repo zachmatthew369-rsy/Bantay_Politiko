@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   X,
   MapPin,
@@ -21,11 +21,16 @@ import {
   Mail,
   Globe,
   Lock,
-  Radio
+  Radio,
+  Eye,
+  EyeOff
 } from 'lucide-react';
 import { Politician } from '../../types';
+import { budgetsForOfficial, chamberBudgetForRole, projectCoverageLabel, projectsForOfficial } from '../../data/transparency';
+import { BudgetRecords, ProjectCard } from '../TransparencyRecords';
 import { PoliticianAvatar } from '../PoliticianAvatar';
 import { VoteChoice } from '../../hooks/useSentimentStream';
+import { sentimentPercent } from '../../data/sentiment';
 
 interface PoliticianProfileModalProps {
   politician: Politician | null;
@@ -33,7 +38,7 @@ interface PoliticianProfileModalProps {
   onClose: () => void;
   onSetAsFeatured: (politician: Politician) => void;
   onVote: (type: 'corrupt' | 'not_corrupt', politician: Politician) => void;
-  onOpenProjectTracker?: (projectId: string) => void;
+  onOpenProjectTracker: (projectId: string) => void;
   userVote?: VoteChoice | null;
   isSubmitting?: boolean;
   isStreamConnected?: boolean;
@@ -51,15 +56,46 @@ export const PoliticianProfileModal: React.FC<PoliticianProfileModalProps> = ({
   isStreamConnected = false
 }) => {
   const [activeTab, setActiveTab] = useState<'overview' | 'projects' | 'achievements' | 'pending' | 'sentiment'>('overview');
+  const [showRealFace, setShowRealFace] = useState(false);
+  const [isShaking, setIsShaking] = useState(false);
+
+  useEffect(() => {
+    setShowRealFace(userVote === 'corrupt');
+  }, [politician?.id, userVote]);
 
   if (!isOpen || !politician) return null;
 
+  const projects = projectsForOfficial(politician.id);
+  const budgets = budgetsForOfficial(politician.id);
+  const chamberBudget = chamberBudgetForRole(politician.roleCategory);
+
+  const handleVoteWithAnimation = (type: 'corrupt' | 'not_corrupt') => {
+    if (userVote || isSubmitting) return;
+    if (type === 'corrupt') {
+      setShowRealFace(true);
+      setIsShaking(true);
+      setTimeout(() => setIsShaking(false), 700);
+    } else {
+      setShowRealFace(false);
+    }
+    onVote(type, politician);
+  };
+
+  const handleToggleFace = () => {
+    if (userVote !== 'corrupt') return;
+    const next = !showRealFace;
+    setShowRealFace(next);
+    if (next) {
+      setIsShaking(true);
+      setTimeout(() => setIsShaking(false), 600);
+    }
+  };
+
   const totalResponses = politician.sentiment.totalResponses || 0;
-  const corruptPercent =
-    totalResponses > 0
-      ? Math.round((politician.sentiment.corruptVotes / totalResponses) * 100)
-      : 0;
-  const notCorruptPercent = totalResponses > 0 ? 100 - corruptPercent : 0;
+  const corruptPercent = sentimentPercent(politician.sentiment.corruptVotes, totalResponses);
+  const notCorruptPercent = sentimentPercent(politician.sentiment.notCorruptVotes, totalResponses);
+  const undecidedVotes = politician.sentiment.undecidedVotes ?? 0;
+  const undecidedPercent = sentimentPercent(undecidedVotes, totalResponses);
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-slate-900/75 backdrop-blur-md animate-fadeIn">
@@ -120,15 +156,47 @@ export const PoliticianProfileModal: React.FC<PoliticianProfileModalProps> = ({
 
         {/* Profile Snapshot Banner */}
         <div className="px-6 py-4 bg-slate-50 border-b border-slate-200 flex flex-col md:flex-row items-center gap-6">
-          {/* Portrait with Philippine Flag Accent Frame */}
-          <div className="relative w-24 h-28 sm:w-28 sm:h-32 rounded-2xl overflow-hidden shrink-0 border-2 border-white shadow-md bg-gradient-to-b from-[#0038A8] via-[#F4F7FC] to-[#CE1126] p-0.5">
-            <PoliticianAvatar
-              name={politician.name}
-              avatarUrl={politician.avatarUrl}
-              roleCategory={politician.roleCategory}
-              className="w-full h-full rounded-xl"
-              showFlagAccent={true}
-            />
+          {/* Portrait with Philippine Flag Accent Frame and Real Face Toggle */}
+          <div className="flex flex-col items-center gap-2">
+            <div
+              onClick={userVote === 'corrupt' ? handleToggleFace : undefined}
+              title={userVote === 'corrupt' ? 'Click to toggle real face' : undefined}
+              className={`relative w-24 h-28 sm:w-28 sm:h-32 rounded-2xl overflow-hidden shrink-0 border-2 border-white shadow-md bg-gradient-to-b from-[#0038A8] via-[#F4F7FC] to-[#CE1126] p-0.5 ${
+                userVote === 'corrupt' ? 'cursor-pointer group' : ''
+              }`}
+            >
+              <PoliticianAvatar
+                name={politician.name}
+                avatarUrl={politician.avatarUrl}
+                roleCategory={politician.roleCategory}
+                className="w-full h-full rounded-xl"
+                showFlagAccent={true}
+                isCrocodile={showRealFace}
+                isShaking={isShaking}
+              />
+              {userVote === 'corrupt' && (
+                <div className="absolute inset-0 bg-black/30 opacity-0 group-hover:opacity-100 transition-opacity rounded-xl flex items-center justify-center pointer-events-none">
+                  <span className="text-[10px] text-white font-bold px-1.5 py-0.5 bg-black/60 rounded backdrop-blur-xs flex items-center gap-1">
+                    {showRealFace ? <EyeOff className="w-3 h-3" /> : <Eye className="w-3 h-3" />}
+                    {showRealFace ? 'Official' : 'Real Face'}
+                  </span>
+                </div>
+              )}
+            </div>
+
+            {userVote === 'corrupt' && (
+              <button
+                onClick={handleToggleFace}
+                className={`px-3 py-1 rounded-lg text-white font-bold text-[11px] flex items-center gap-1.5 shadow-sm transition-all active:scale-95 ${
+                  showRealFace
+                    ? 'bg-slate-800 hover:bg-slate-900 ring-2 ring-red-400'
+                    : 'bg-[#0757D9] hover:bg-blue-700'
+                }`}
+              >
+                {showRealFace ? <EyeOff className="w-3 h-3 text-red-300" /> : <Eye className="w-3 h-3 text-white" />}
+                <span>{showRealFace ? 'Official Face' : 'Show Real Face'}</span>
+              </button>
+            )}
           </div>
 
           {/* Quick Metrics Bar */}
@@ -136,13 +204,14 @@ export const PoliticianProfileModal: React.FC<PoliticianProfileModalProps> = ({
             <div className="bg-white p-3 rounded-2xl border border-slate-200 shadow-2xs">
               <span className="text-[10px] text-slate-400 font-bold uppercase block">Declared SALN</span>
               <span className="text-sm font-black text-[#102A56] tabular-nums">{politician.salnNetWorth}</span>
-              <span className="text-[10px] text-emerald-600 block font-semibold">CSC Compliant ({politician.salnYear})</span>
             </div>
 
             <div className="bg-white p-3 rounded-2xl border border-slate-200 shadow-2xs">
-              <span className="text-[10px] text-slate-400 font-bold uppercase block">Supervised Projects</span>
-              <span className="text-sm font-black text-blue-700 tabular-nums">{politician.totalProjects} Projects</span>
-              <span className="text-[10px] text-slate-500 block font-semibold">{politician.totalBudgetAllocated}</span>
+              <span className="text-[10px] text-slate-400 font-bold uppercase block">Project records</span>
+              <span className="text-sm font-black text-blue-700 tabular-nums">{projectCoverageLabel(politician.id)}</span>
+              <span className="text-[10px] text-slate-500 block font-semibold">
+                {budgets.length || chamberBudget ? 'Public budget record available' : 'Budget coverage unavailable'}
+              </span>
             </div>
 
             <div className="bg-white p-3 rounded-2xl border border-slate-200 shadow-2xs">
@@ -153,12 +222,7 @@ export const PoliticianProfileModal: React.FC<PoliticianProfileModalProps> = ({
 
             <div className="bg-white p-3 rounded-2xl border border-slate-200 shadow-2xs">
               <span className="text-[10px] text-slate-400 font-bold uppercase block">COA / Legal Status</span>
-              <span className="text-sm font-black text-slate-800">
-                {politician.verifiedRecords.ongoingInquiries > 0 ? '1 Inquiry In Review' : 'Clean Record'}
-              </span>
-              <span className="text-[10px] text-emerald-600 block font-semibold">
-                {politician.verifiedRecords.clearedCases} Case(s) Cleared
-              </span>
+              <span className="text-sm font-semibold text-slate-800">Audit coverage unavailable</span>
             </div>
           </div>
         </div>
@@ -198,7 +262,7 @@ export const PoliticianProfileModal: React.FC<PoliticianProfileModalProps> = ({
             }`}
           >
             <FolderKanban className="w-3.5 h-3.5" />
-            <span>Associated Projects ({politician.associatedProjectsList?.length || 0})</span>
+            <span>Projects & Budgets</span>
           </button>
 
           <button
@@ -210,7 +274,7 @@ export const PoliticianProfileModal: React.FC<PoliticianProfileModalProps> = ({
             }`}
           >
             <Scale className="w-3.5 h-3.5" />
-            <span>COA & Pending Inquiries ({politician.pendingInquiriesList?.length || 0})</span>
+            <span>COA & Pending Inquiries</span>
           </button>
 
           <button
@@ -396,63 +460,30 @@ export const PoliticianProfileModal: React.FC<PoliticianProfileModalProps> = ({
             </div>
           )}
 
-          {/* TAB 3: ASSOCIATED PROJECTS */}
           {activeTab === 'projects' && (
-            <div className="space-y-4">
-              <div className="flex items-center justify-between">
-                <h3 className="text-sm font-extrabold text-[#102A56] flex items-center gap-2">
-                  <FolderKanban className="w-4 h-4 text-blue-600" />
-                  <span>Government Infrastructure & Programs Under Jurisdiction</span>
-                </h3>
-                <span className="text-xs text-slate-500">
-                  Total Allocated: <strong className="text-[#0757D9]">{politician.totalBudgetAllocated}</strong>
-                </span>
-              </div>
-
-              <div className="divide-y divide-slate-100 border border-slate-200 rounded-2xl overflow-hidden bg-white">
-                {politician.associatedProjectsList && politician.associatedProjectsList.length > 0 ? (
-                  politician.associatedProjectsList.map((p) => (
-                    <div key={p.id} className="p-4 hover:bg-slate-50 transition-colors space-y-2">
-                      <div className="flex items-start justify-between gap-2">
-                        <div>
-                          <h4 className="text-xs sm:text-sm font-bold text-[#102A56]">{p.title}</h4>
-                          <span className="text-[11px] text-slate-400 flex items-center gap-1 mt-0.5">
-                            <MapPin className="w-3 h-3 text-slate-400" />
-                            {p.location}
-                          </span>
-                        </div>
-                        <div className="text-right">
-                          <span className="text-xs font-black text-[#102A56] tabular-nums block">{p.budget}</span>
-                          <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full inline-block mt-0.5 ${
-                            p.status === 'Completed'
-                              ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                              : p.status === 'In Progress' || p.status === 'Ongoing'
-                              ? 'bg-blue-50 text-blue-700 border border-blue-200'
-                              : 'bg-amber-50 text-amber-700 border border-amber-200'
-                          }`}>
-                            {p.status}
-                          </span>
-                        </div>
-                      </div>
-
-                      {/* Progress Bar */}
-                      <div className="flex items-center gap-2 pt-1">
-                        <div className="flex-1 h-2 bg-slate-100 rounded-full overflow-hidden">
-                          <div
-                            style={{ width: `${p.completionPercentage}%` }}
-                            className="h-full bg-gradient-to-r from-blue-500 to-[#0757D9] rounded-full"
-                          />
-                        </div>
-                        <span className="text-[11px] font-extrabold text-slate-700 tabular-nums w-8 text-right">
-                          {p.completionPercentage}%
-                        </span>
-                      </div>
-                    </div>
-                  ))
-                ) : (
-                  <div className="p-4 text-xs text-slate-400">No projects actively assigned.</div>
+            <div className="space-y-6">
+              <section aria-label="Official budget records" className="space-y-2">
+                <h3 className="text-base font-extrabold text-[#102A56]">Public budget records</h3>
+                {budgets.length > 0 && <BudgetRecords records={budgets} />}
+                {chamberBudget && (
+                  <>
+                    <p className="text-sm text-slate-600">This appropriation covers the full chamber. Individual member allocations are unavailable here.</p>
+                    <BudgetRecords records={[chamberBudget]} />
+                  </>
                 )}
-              </div>
+                {!budgets.length && !chamberBudget && <p className="text-sm text-slate-600">No official budget record is linked to this profile.</p>}
+              </section>
+              <section aria-label="Official project records" className="space-y-2">
+                <h3 className="text-base font-extrabold text-[#102A56]">Documented project involvement</h3>
+                {projects.length ? (
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    {projects.map((project) => (
+                      <ProjectCard key={project.id} project={project} onOpen={() => onOpenProjectTracker(project.id)}
+                        officialRole={project.officials.find((official) => official.id === politician.id)?.role} />
+                    ))}
+                  </div>
+                ) : <p className="text-sm text-slate-600">No official project record documents this person’s involvement in the current catalogue.</p>}
+              </section>
             </div>
           )}
 
@@ -490,8 +521,7 @@ export const PoliticianProfileModal: React.FC<PoliticianProfileModalProps> = ({
                 ) : (
                   <div className="p-6 text-center text-xs text-slate-500 bg-slate-50 rounded-2xl border border-slate-100">
                     <CheckCircle2 className="w-8 h-8 text-emerald-600 mx-auto mb-2" />
-                    <span className="font-bold text-slate-800 block">No Pending Adverse Findings</span>
-                    <span>This official currently has zero pending COA disallowance notices or Ombudsman preliminary inquiries.</span>
+                    <span className="font-bold text-slate-800 block">No official audit or inquiry records are indexed for this profile.</span>
                   </div>
                 )}
               </div>
@@ -525,17 +555,19 @@ export const PoliticianProfileModal: React.FC<PoliticianProfileModalProps> = ({
                     <>
                       <div style={{ width: `${corruptPercent}%` }} className="bg-red-500 h-full transition-all duration-500" />
                       <div style={{ width: `${notCorruptPercent}%` }} className="bg-emerald-500 h-full transition-all duration-500" />
+                      <div style={{ width: `${undecidedPercent}%` }} className="bg-slate-400 h-full transition-all duration-500" />
                     </>
                   )}
                 </div>
 
-                <div className="flex items-center justify-between text-xs font-bold tabular-nums">
+                <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-bold tabular-nums">
                   <span className="text-red-600">
                     {corruptPercent}% Misconduct Concern ({politician.sentiment.corruptVotes.toLocaleString()})
                   </span>
                   <span className="text-emerald-600">
                     {notCorruptPercent}% Approval / Support ({politician.sentiment.notCorruptVotes.toLocaleString()})
                   </span>
+                  <span className="text-slate-600">{undecidedPercent}% Undecided ({undecidedVotes.toLocaleString()})</span>
                 </div>
 
                 {userVote && (
@@ -550,7 +582,7 @@ export const PoliticianProfileModal: React.FC<PoliticianProfileModalProps> = ({
                 {/* Direct Vote Buttons inside modal */}
                 <div className="pt-2 grid grid-cols-2 gap-3">
                   <button
-                    onClick={() => onVote('corrupt', politician)}
+                    onClick={() => handleVoteWithAnimation('corrupt')}
                     disabled={Boolean(userVote) || isSubmitting}
                     className={`p-3 rounded-2xl font-bold text-xs flex items-center justify-center gap-1.5 shadow-sm transition-all ${
                       userVote === 'corrupt'
@@ -564,7 +596,7 @@ export const PoliticianProfileModal: React.FC<PoliticianProfileModalProps> = ({
                     <span>{userVote === 'corrupt' ? '✓ Voted Misconduct Concern' : 'Report Misconduct'}</span>
                   </button>
                   <button
-                    onClick={() => onVote('not_corrupt', politician)}
+                    onClick={() => handleVoteWithAnimation('not_corrupt')}
                     disabled={Boolean(userVote) || isSubmitting}
                     className={`p-3 rounded-2xl font-bold text-xs flex items-center justify-center gap-1.5 shadow-sm transition-all ${
                       userVote === 'not_corrupt'

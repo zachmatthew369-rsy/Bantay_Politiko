@@ -75,7 +75,7 @@ export const HeroBanner: React.FC<HeroBannerProps> = ({
               onClick={onViewSpending}
               className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-full bg-white/95 hover:bg-white text-[#063A91] text-sm font-semibold shadow-lg hover:shadow-xl transition-all duration-200 transform hover:-translate-y-0.5 active:translate-y-0 backdrop-blur-sm"
             >
-              <span>View Public Spending</span>
+              <span>View Public Budgets</span>
               <ArrowRight className="w-4 h-4 text-blue-600" />
             </button>
           </div>

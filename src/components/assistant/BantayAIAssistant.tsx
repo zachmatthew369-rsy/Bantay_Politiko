@@ -18,14 +18,15 @@ import {
   Check
 } from 'lucide-react';
 import { Politician } from '../../types';
-import { FEATURED_POLITICIAN, OTHER_POLITICIANS } from '../../data/mockData';
+import { FEATURED_POLITICIAN, OTHER_POLITICIANS } from '../../data/directory';
+import type { PublicSource } from '../../data/transparency';
 
 interface ChatMessage {
   id: string;
   sender: 'user' | 'assistant';
   text: string;
   timestamp: string;
-  sources?: string[];
+  sources?: (string | PublicSource)[];
   suggestedPrompts?: string[];
 }
 
@@ -156,11 +157,7 @@ I am your **AI Civic Intelligence Assistant** powered by **Gemini 3.8 Flash** an
       const fallbackMessage: ChatMessage = {
         id: `err-${Date.now()}`,
         sender: 'assistant',
-        text: `### Notice: Temporary Network Latency
-I could not connect to the real-time AI service, but here is what the verified BantayPolitiko records indicate:
-
-- **Official Public Records:** You can inspect government infrastructure milestones and contract audits in the **Projects** and **Budget Tracker** views.
-- **Politician Dossiers:** For ${selectedPolitician !== 'All Politicians' ? selectedPolitician : 'Hon. Pamela "Pam" Baricuatro (Governor of Cebu)'}, official regional infrastructure projects include the Cebu Provincial Hospital Expansion (85% completed) and Rural Road Improvement Project (40% completed).`,
+        text: "The assistant is temporarily unavailable. Official source links remain available in Projects and Budget Tracker.",
         timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
         suggestedPrompts: [
           'Tell me about Gov. Pamela Baricuatro of Cebu',
@@ -338,14 +335,19 @@ Ask me about any Philippine politician, legislative bill, public infrastructure 
                     {/* Sources Cited Pill Badge */}
                     {msg.sources && msg.sources.length > 0 && (
                       <div className="mt-3 pt-2.5 border-t border-slate-100 flex flex-wrap items-center gap-1.5 text-[10px] text-slate-500">
-                        <span className="font-bold text-slate-700">Verified Sources:</span>
-                        {msg.sources.map((src, i) => (
+                        <span className="font-bold text-slate-700">Sources</span>
+                        {msg.sources.map((src, i) => typeof src === 'string' ? (
                           <span
                             key={i}
                             className="bg-slate-100 text-slate-600 px-2 py-0.5 rounded font-medium"
                           >
                             {src}
                           </span>
+                        ) : (
+                          <a key={src.url} href={src.url} target="_blank" rel="noopener noreferrer"
+                            className="inline-flex min-h-9 items-center rounded bg-blue-50 px-2 font-semibold text-blue-800 underline underline-offset-2">
+                            {src.name}
+                          </a>
                         ))}
                       </div>
                     )}

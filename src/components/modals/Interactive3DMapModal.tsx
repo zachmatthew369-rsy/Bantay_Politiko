@@ -23,7 +23,8 @@ import {
   SplitSquareVertical,
   Maximize2
 } from 'lucide-react';
-import { PHILIPPINES_PROVINCES } from '../../data/mockData';
+import { PHILIPPINES_PROVINCES } from '../../data/directory';
+import { governmentProjects, type GovernmentProject } from '../../data/transparency';
 import { ProvinceMapData } from '../../types';
 import { IsometricCityCanvas, SelectedBuildingInfo } from '../smartcity/IsometricCityCanvas';
 import { FloatingAnalyticsPanels } from '../smartcity/FloatingAnalyticsPanels';
@@ -33,7 +34,7 @@ export type ArchipelagoType = 'Visayas' | 'Luzon' | 'Mindanao' | 'Palawan';
 interface Interactive3DMapModalProps {
   isOpen: boolean;
   onClose: () => void;
-  onSelectProjectFromProvince?: (projectName: string) => void;
+  onSelectProject?: (project: GovernmentProject) => void;
   onAskAIAboutProvince?: (provinceName: string) => void;
   initialArchipelago?: ArchipelagoType;
 }
@@ -41,7 +42,7 @@ interface Interactive3DMapModalProps {
 export const Interactive3DMapModal: React.FC<Interactive3DMapModalProps> = ({
   isOpen,
   onClose,
-  onSelectProjectFromProvince,
+  onSelectProject,
   onAskAIAboutProvince,
   initialArchipelago = 'Visayas'
 }) => {
@@ -53,7 +54,7 @@ export const Interactive3DMapModal: React.FC<Interactive3DMapModalProps> = ({
 
   // Smart City state
   const [selectedCity, setSelectedCity] = useState<string>('Metro Cebu');
-  const [activeLayer, setActiveLayer] = useState<'all' | 'traffic' | 'energy' | 'air' | 'budget'>('all');
+  const [activeLayer, setActiveLayer] = useState<'all' | 'traffic' | 'energy' | 'air'>('all');
   const [selectedBuilding, setSelectedBuilding] = useState<SelectedBuildingInfo | null>(null);
   const [isCinematic, setIsCinematic] = useState<boolean>(false);
   const [nightMode, setNightMode] = useState<boolean>(false);
@@ -76,15 +77,17 @@ export const Interactive3DMapModal: React.FC<Interactive3DMapModalProps> = ({
       setSelectedProvince(PHILIPPINES_PROVINCES.find((p) => p.id === 'cebu') || PHILIPPINES_PROVINCES[0]);
     } else if (arch === 'Luzon') {
       setSelectedCity('Metro Manila');
-      setSelectedProvince(PHILIPPINES_PROVINCES.find((p) => p.id === 'manila') || PHILIPPINES_PROVINCES[1]);
+      setSelectedProvince(PHILIPPINES_PROVINCES.find((p) => p.id === 'metro-manila') || PHILIPPINES_PROVINCES[1]);
     } else if (arch === 'Mindanao') {
       setSelectedCity('Davao Hub');
-      setSelectedProvince(PHILIPPINES_PROVINCES.find((p) => p.id === 'davao') || PHILIPPINES_PROVINCES[2]);
+      setSelectedProvince(PHILIPPINES_PROVINCES.find((p) => p.id === 'davao-del-sur') || PHILIPPINES_PROVINCES[2]);
     } else {
       setSelectedCity('Palawan Biosphere');
       setSelectedProvince(PHILIPPINES_PROVINCES.find((p) => p.id === 'palawan') || PHILIPPINES_PROVINCES[3]);
     }
   };
+
+  const areaProjects = governmentProjects.filter((project) => project.area === selectedProvince.id);
 
   const filteredProvinces = PHILIPPINES_PROVINCES.filter((p) => {
     const matchesIsland = islandFilter === 'All' || p.islandGroup === islandFilter;
@@ -220,14 +223,13 @@ export const Interactive3DMapModal: React.FC<Interactive3DMapModalProps> = ({
             <div className="px-5 py-2.5 bg-white/95 backdrop-blur-md border-b border-slate-200 flex flex-wrap items-center justify-between gap-3 text-xs z-20">
               {/* Analytics Layer Toggles */}
               <div className="flex items-center gap-1.5">
-                <span className="font-bold text-slate-500 mr-1">Telemetry Layers:</span>
+                <span className="font-bold text-slate-500 mr-1">Illustrative layers</span>
                 {(
                   [
                     { id: 'all', label: 'All Layers' },
                     { id: 'traffic', label: 'Traffic Grid' },
                     { id: 'energy', label: 'Energy Grid' },
                     { id: 'air', label: 'Air Quality (AQI)' },
-                    { id: 'budget', label: 'DPWH Civic Budget' }
                   ] as const
                 ).map((layer) => (
                   <button
@@ -489,31 +491,23 @@ export const Interactive3DMapModal: React.FC<Interactive3DMapModalProps> = ({
                   <h3 className="text-2xl font-black text-[#102A56] mt-1 tracking-tight">
                     {selectedProvince.name}
                   </h3>
-                  <span className="text-xl font-black text-[#0757D9] tabular-nums block mt-1">
-                    {selectedProvince.budgetTotal} Budget
-                  </span>
                 </div>
 
-                <div className="grid grid-cols-3 gap-2 text-center text-xs">
-                  <div className="p-2.5 bg-slate-50 border border-slate-100 rounded-xl">
-                    <span className="text-[10px] text-slate-400 font-bold block">Projects</span>
-                    <span className="text-base font-extrabold text-[#102A56] tabular-nums">
-                      {selectedProvince.projectsCount}
-                    </span>
-                  </div>
-                  <div className="p-2.5 bg-emerald-50 border border-emerald-100 rounded-xl">
-                    <span className="text-[10px] text-emerald-600 font-bold block">Completed</span>
-                    <span className="text-base font-extrabold text-emerald-700 tabular-nums">
-                      {selectedProvince.statusBreakdown.completed}
-                    </span>
-                  </div>
-                  <div className="p-2.5 bg-rose-50 border border-rose-100 rounded-xl">
-                    <span className="text-[10px] text-rose-600 font-bold block">Delayed</span>
-                    <span className="text-base font-extrabold text-rose-700 tabular-nums">
-                      {selectedProvince.statusBreakdown.delayed}
-                    </span>
-                  </div>
-                </div>
+                <section className="space-y-2">
+                  <h4 className="text-sm font-bold text-slate-900">Published project records</h4>
+                  {areaProjects.length ? (
+                    <ul className="divide-y divide-slate-200 rounded-xl border border-slate-200">
+                      {areaProjects.map((project) => (
+                        <li key={project.id}>
+                          <button type="button" onClick={() => onSelectProject?.(project)}
+                            className="min-h-11 w-full px-3 py-2 text-left text-sm font-semibold text-blue-700 hover:bg-blue-50 hover:underline">
+                            {project.title}
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : <p className="text-sm text-slate-600">No official project records are available for this area in the current tracker.</p>}
+                </section>
 
                 {/* Switch to Full 3D Smart City Button */}
                 <div className="space-y-2 pt-2">

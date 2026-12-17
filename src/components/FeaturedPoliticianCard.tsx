@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   CheckCircle,
   AlertTriangle,
@@ -10,12 +10,16 @@ import {
   ShieldAlert,
   Info,
   TrendingUp,
-  Share2
+  Share2,
+  Eye,
+  EyeOff,
+  Sparkles
 } from 'lucide-react';
 import { Lock, Radio } from 'lucide-react';
 import { Politician } from '../types';
 import { PoliticianAvatar } from './PoliticianAvatar';
 import { VoteChoice } from '../hooks/useSentimentStream';
+import { sentimentPercent } from '../data/sentiment';
 
 interface FeaturedPoliticianCardProps {
   politician: Politician;
@@ -37,18 +41,50 @@ export const FeaturedPoliticianCard: React.FC<FeaturedPoliticianCardProps> = ({
   onVote
 }) => {
   const [activeView, setActiveView] = useState<'sentiment' | 'verified'>('sentiment');
+  const [showRealFace, setShowRealFace] = useState(false);
+  const [isShaking, setIsShaking] = useState(false);
+
+  // Show Real Face is strictly applicable to Corrupt votes.
+  // When user votes corrupt, reveal crocodile face and trigger animated chomp.
+  useEffect(() => {
+    if (userVote === 'corrupt') {
+      setShowRealFace(true);
+      setIsShaking(true);
+      const timer = setTimeout(() => setIsShaking(false), 700);
+      return () => clearTimeout(timer);
+    } else {
+      setShowRealFace(false);
+    }
+  }, [userVote]);
 
   const handleVoteClick = (type: 'corrupt' | 'not_corrupt') => {
     if (userVote || isSubmitting) return;
+    if (type === 'corrupt') {
+      // Immediate animated crocodile reaction
+      setShowRealFace(true);
+      setIsShaking(true);
+      setTimeout(() => setIsShaking(false), 700);
+    } else {
+      setShowRealFace(false);
+    }
     onVote(type);
   };
 
+  const handleToggleFace = () => {
+    if (userVote !== 'corrupt') return;
+    const nextState = !showRealFace;
+    setShowRealFace(nextState);
+    if (nextState) {
+      setIsShaking(true);
+      setTimeout(() => setIsShaking(false), 600);
+    }
+  };
+
   const totalResponses = politician.sentiment.totalResponses || 0;
-  const corruptPercent =
-    totalResponses > 0
-      ? Math.round((politician.sentiment.corruptVotes / totalResponses) * 100)
-      : 0;
-  const notCorruptPercent = totalResponses > 0 ? 100 - corruptPercent : 0;
+  const corruptPercent = sentimentPercent(politician.sentiment.corruptVotes, totalResponses);
+  const notCorruptPercent = sentimentPercent(politician.sentiment.notCorruptVotes, totalResponses);
+  const undecidedVotes = politician.sentiment.undecidedVotes ?? 0;
+  const undecidedPercent = sentimentPercent(undecidedVotes, totalResponses);
 
   return (
     <div className="bg-white rounded-2xl md:rounded-3xl border border-slate-200/90 shadow-lg shadow-slate-100 overflow-hidden flex flex-col h-full relative">
@@ -86,15 +122,32 @@ export const FeaturedPoliticianCard: React.FC<FeaturedPoliticianCardProps> = ({
 
       {/* Politician Profile Header (Matching Screenshot Layout) */}
       <div className="px-6 py-3 flex items-start gap-4">
-        {/* Official Portrait with Philippine Flag Accent Frame */}
-        <div className="relative w-24 h-28 sm:w-28 sm:h-32 rounded-2xl overflow-hidden shrink-0 border-2 border-white shadow-md bg-gradient-to-b from-[#0038A8] via-[#F4F7FC] to-[#CE1126] p-0.5">
+        {/* Official Portrait with Philippine Flag Accent Frame & Crocodile reveal state */}
+        <div
+          onClick={userVote === 'corrupt' ? handleToggleFace : undefined}
+          title={userVote === 'corrupt' ? 'Click to toggle real face' : undefined}
+          className={`relative w-24 h-28 sm:w-28 sm:h-32 rounded-2xl overflow-hidden shrink-0 border-2 border-white shadow-md bg-gradient-to-b from-[#0038A8] via-[#F4F7FC] to-[#CE1126] p-0.5 ${
+            userVote === 'corrupt' ? 'cursor-pointer group' : ''
+          }`}
+        >
           <PoliticianAvatar
             name={politician.name}
             avatarUrl={politician.avatarUrl}
             roleCategory={politician.roleCategory}
             className="w-full h-full rounded-xl"
             showFlagAccent={true}
+            isCrocodile={showRealFace}
+            isShaking={isShaking}
           />
+          {/* Subtle hover prompt on avatar only when corrupt vote was placed */}
+          {userVote === 'corrupt' && (
+            <div className="absolute inset-0 bg-black/30 opacity-0 group-hover:opacity-100 transition-opacity rounded-xl flex items-center justify-center pointer-events-none">
+              <span className="text-[10px] text-white font-bold px-1.5 py-0.5 bg-black/60 rounded backdrop-blur-xs flex items-center gap-1">
+                {showRealFace ? <EyeOff className="w-3 h-3" /> : <Eye className="w-3 h-3" />}
+                {showRealFace ? 'Official' : 'Real Face'}
+              </span>
+            </div>
+          )}
         </div>
 
         {/* Politician Details */}
@@ -230,20 +283,48 @@ export const FeaturedPoliticianCard: React.FC<FeaturedPoliticianCardProps> = ({
                       style={{ width: `${notCorruptPercent}%` }}
                       className="h-full bg-gradient-to-r from-emerald-400 to-emerald-600 transition-all duration-500"
                     />
+                    <div style={{ width: `${undecidedPercent}%` }} className="h-full bg-slate-400 transition-all duration-500" />
                   </>
                 )}
               </div>
 
               {/* Percentage Labels */}
-              <div className="flex items-center justify-between text-xs font-bold pt-0.5">
+              <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-bold pt-0.5">
                 <span className="text-red-600 tabular-nums">
                   {corruptPercent}% Corrupt ({politician.sentiment.corruptVotes.toLocaleString()})
                 </span>
                 <span className="text-emerald-600 tabular-nums">
                   {notCorruptPercent}% Not Corrupt ({politician.sentiment.notCorruptVotes.toLocaleString()})
                 </span>
+                <span className="text-slate-600 tabular-nums">{undecidedPercent}% Undecided ({undecidedVotes.toLocaleString()})</span>
               </div>
             </div>
+
+            {/* Show Real Face Button - Only applicable and displayed when user voted Corrupt */}
+            {userVote === 'corrupt' && (
+              <div className="mt-3.5">
+                <button
+                  onClick={handleToggleFace}
+                  className={`w-full py-2.5 px-4 rounded-xl text-white font-bold text-xs sm:text-sm flex items-center justify-center gap-2 transition-all shadow-md active:scale-[0.98] ${
+                    showRealFace
+                      ? 'bg-gradient-to-r from-slate-700 via-slate-800 to-slate-900 hover:brightness-110 ring-2 ring-red-400/50'
+                      : 'bg-[#0757D9] hover:bg-[#064ac0] shadow-blue-500/20'
+                  }`}
+                >
+                  {showRealFace ? (
+                    <>
+                      <EyeOff className="w-4 h-4 text-red-300" />
+                      <span>Hide Real Face (Show Official Photo)</span>
+                    </>
+                  ) : (
+                    <>
+                      <Eye className="w-4 h-4 text-white animate-pulse" />
+                      <span>Show Real Face</span>
+                    </>
+                  )}
+                </button>
+              </div>
+            )}
           </div>
 
           {/* Footer Metadata */}

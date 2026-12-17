@@ -1,6 +1,5 @@
 import React, { useState } from 'react';
 import { ArrowRight, MapPin, Layers, Sparkles, Building, ChevronRight } from 'lucide-react';
-import { PHILIPPINES_PROVINCES } from '../data/mockData';
 
 export type ArchipelagoKey = 'Luzon' | 'Visayas' | 'Mindanao' | 'Palawan';
 
@@ -23,8 +22,6 @@ export const PhilippinesMapCard: React.FC<PhilippinesMapCardProps> = ({
       name: string;
       twinName: string;
       tagline: string;
-      projectsCount: number;
-      budget: string;
       defaultProvince: string;
       highlightColor: string;
       pinCoords: { x: number; y: number };
@@ -34,8 +31,6 @@ export const PhilippinesMapCard: React.FC<PhilippinesMapCardProps> = ({
       name: 'Visayas Archipelago',
       twinName: 'Metro Cebu CCLEX Corridor',
       tagline: 'Maritime Logistics & IT Innovation Belt',
-      projectsCount: 742,
-      budget: '₱ 28.4 Billion',
       defaultProvince: 'cebu',
       highlightColor: '#1D4ED8',
       pinCoords: { x: 164, y: 220 }
@@ -44,8 +39,6 @@ export const PhilippinesMapCard: React.FC<PhilippinesMapCardProps> = ({
       name: 'Luzon Archipelago',
       twinName: 'Metro Manila & Clark Green Hub',
       tagline: 'National Financial Core & High-Speed Transit',
-      projectsCount: 3420,
-      budget: '₱ 612.5 Billion',
       defaultProvince: 'manila',
       highlightColor: '#2563EB',
       pinCoords: { x: 135, y: 85 }
@@ -54,8 +47,6 @@ export const PhilippinesMapCard: React.FC<PhilippinesMapCardProps> = ({
       name: 'Mindanao Archipelago',
       twinName: 'Metro Davao Agro-Industrial Hub',
       tagline: 'Southern Renewable Energy & Fishery Logistics',
-      projectsCount: 1890,
-      budget: '₱ 148.2 Billion',
       defaultProvince: 'davao',
       highlightColor: '#059669',
       pinCoords: { x: 185, y: 285 }
@@ -64,8 +55,6 @@ export const PhilippinesMapCard: React.FC<PhilippinesMapCardProps> = ({
       name: 'Palawan Archipelago',
       twinName: 'Puerto Princesa Eco-Smart Biosphere',
       tagline: 'Marine Coral Sanctuary & Zero-Carbon Tourism',
-      projectsCount: 320,
-      budget: '₱ 18.6 Billion',
       defaultProvince: 'palawan',
       highlightColor: '#D97706',
       pinCoords: { x: 70, y: 215 }
@@ -250,12 +239,6 @@ export const PhilippinesMapCard: React.FC<PhilippinesMapCardProps> = ({
             </div>
             <div className="text-[10px] text-slate-500 font-semibold mt-0.5 truncate">
               {current.twinName}
-            </div>
-            <div className="mt-1 text-[11px] font-bold text-slate-700">
-              {current.projectsCount} Tracked Projects
-            </div>
-            <div className="text-[11px] font-black text-[#0757D9] tabular-nums">
-              {current.budget}
             </div>
           </div>
         </div>

@@ -6,3 +6,9 @@ coverage/
 *.log
 .env*
 !.env.example
+__pycache__/
+/src/data/transparency.lock
+/scraper/cache/.voter_secret
+/scraper/cache/sentiment_ledger.json
+/scraper/cache/sentiment_ledger.json.tmp
+/scraper/cache/project-reports/

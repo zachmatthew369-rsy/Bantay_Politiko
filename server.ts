@@ -7,6 +7,14 @@ import { execFile } from 'child_process';
 import { promisify } from 'util';
 import { fileURLToPath } from 'url';
 import { GoogleGenAI } from '@google/genai';
+import { createVoterGate } from './server/voterGate';
+import projectReports from './server/projectReports';
+import { INITIAL_COUNTS_BY_ROLE, INITIAL_PHILIPPINE_POLITICIANS } from './src/data/generatedPoliticians';
+import { sentimentPercent } from './src/data/sentiment';
+import {
+  budgetsForOfficial, formatPesos, formatProjectAmount, formatSourceDate,
+  governmentProjects, projectsForOfficial, publicBudgets,
+} from './src/data/transparency';
 
 dotenv.config();
 
@@ -31,13 +39,18 @@ const PORT = Number.isFinite(cliPort)
   : 3000;
 const POLITICIANS_JSON_PATH = path.resolve(__dirname, 'scraper', 'cache', 'politicians_live.json');
 const SCRAPER_SCRIPT_PATH = path.resolve(__dirname, 'scraper', 'scrape_politicians.py');
-const SENTIMENT_LEDGER_PATH = path.resolve(__dirname, 'scraper', 'cache', 'sentiment_ledger.json');
+const SENTIMENT_LEDGER_PATH = process.env.SENTIMENT_LEDGER_PATH || path.resolve(__dirname, 'scraper', 'cache', 'sentiment_ledger.json');
 const VOTER_SECRET_PATH = path.resolve(__dirname, 'scraper', 'cache', '.voter_secret');
 
-app.set('trust proxy', true);
+const trustedProxies = process.env.TRUSTED_PROXY_CIDRS?.split(',').map((entry) => entry.trim()).filter(Boolean);
+if (trustedProxies?.length) app.set('trust proxy', trustedProxies);
+app.use('/api/project-reports', express.json({ limit: '21mb' }), projectReports);
 app.use(express.json());
 
 function getVoterSecret(): string {
+  if (process.env.VOTER_GATE_SECRET && process.env.VOTER_GATE_SECRET.length < 32) {
+    throw new Error('VOTER_GATE_SECRET must be at least 32 characters.');
+  }
   if (process.env.VOTER_GATE_SECRET) return process.env.VOTER_GATE_SECRET;
   try {
     if (fs.existsSync(VOTER_SECRET_PATH)) {
@@ -49,11 +62,14 @@ function getVoterSecret(): string {
     fs.writeFileSync(VOTER_SECRET_PATH, generated, { mode: 0o600 });
     return generated;
   } catch {
-    return crypto.createHash('sha256').update(__dirname).digest('hex');
+    console.error('Could not save the voter signing key. Configure VOTER_GATE_SECRET for persistent voter sessions.');
+    return crypto.randomBytes(32).toString('hex');
   }
 }
 
 const VOTER_SECRET = getVoterSecret();
+const voterGate = createVoterGate(VOTER_SECRET);
+app.use('/api/sentiment', voterGate.router);
 
 export type VoteChoice = 'corrupt' | 'not_corrupt' | 'undecided';
 
@@ -82,7 +98,8 @@ interface VoterReceipt {
   voteType: VoteChoice;
   votedAt: string;
   voterId: string;
-  fingerprintHash: string;
+  browserHash?: string;
+  phoneHash?: string;
   networkHash: string;
 }
 
@@ -112,35 +129,53 @@ function createEmptyLedger(): SentimentLedger {
   };
 }
 
+let ledgerAvailable = true;
 let sentimentLedger: SentimentLedger = (() => {
   try {
     if (fs.existsSync(SENTIMENT_LEDGER_PATH)) {
       const parsed = JSON.parse(fs.readFileSync(SENTIMENT_LEDGER_PATH, 'utf-8'));
-      return {
-        totalGlobalVotes: Number(parsed.totalGlobalVotes) || 0,
-        politicians: parsed.politicians && typeof parsed.politicians === 'object' ? parsed.politicians : {},
-        receipts: Array.isArray(parsed.receipts) ? parsed.receipts : [],
-        feedbackLog: Array.isArray(parsed.feedbackLog) ? parsed.feedbackLog : [],
-      };
+      if (!Number.isSafeInteger(parsed.totalGlobalVotes) || parsed.totalGlobalVotes < 0 ||
+          !parsed.politicians || typeof parsed.politicians !== 'object' || Array.isArray(parsed.politicians) ||
+          !Array.isArray(parsed.receipts) || !Array.isArray(parsed.feedbackLog)) throw new Error('Invalid vote ledger structure');
+      let total = 0;
+      for (const entry of Object.values(parsed.politicians) as PoliticianSentimentLedgerEntry[]) {
+        if (!entry || ![entry.corruptVotes, entry.notCorruptVotes, entry.undecidedVotes, entry.totalResponses].every(value => Number.isSafeInteger(value) && value >= 0) ||
+            entry.totalResponses !== entry.corruptVotes + entry.notCorruptVotes + entry.undecidedVotes) throw new Error('Invalid vote totals');
+        total += entry.totalResponses;
+      }
+      if (total !== parsed.totalGlobalVotes || parsed.receipts.length !== total) throw new Error('Vote totals and receipts disagree');
+      const receiptCounts = new Map<string, { corrupt: number; not_corrupt: number; undecided: number }>();
+      for (const receipt of parsed.receipts as VoterReceipt[]) {
+        if (!receipt || typeof receipt.politicianId !== 'string' || !['corrupt', 'not_corrupt', 'undecided'].includes(receipt.voteType)) throw new Error('Invalid vote receipt');
+        const counts = receiptCounts.get(receipt.politicianId) ?? { corrupt: 0, not_corrupt: 0, undecided: 0 };
+        counts[receipt.voteType]++;
+        receiptCounts.set(receipt.politicianId, counts);
+      }
+      for (const [id, entry] of Object.entries(parsed.politicians) as [string, PoliticianSentimentLedgerEntry][]) {
+        const counts = receiptCounts.get(id) ?? { corrupt: 0, not_corrupt: 0, undecided: 0 };
+        if (entry.corruptVotes !== counts.corrupt || entry.notCorruptVotes !== counts.not_corrupt || entry.undecidedVotes !== counts.undecided) throw new Error('Vote totals and receipts disagree');
+      }
+      return parsed as SentimentLedger;
     }
   } catch (err) {
-    console.error('Failed to load sentiment ledger, starting clean:', err);
+    ledgerAvailable = false;
+    console.error('Failed to load sentiment ledger. Voting is disabled until it is restored.', err);
   }
   return createEmptyLedger();
 })();
 
-function persistLedger() {
-  try {
-    fs.mkdirSync(path.dirname(SENTIMENT_LEDGER_PATH), { recursive: true });
-    const tmp = `${SENTIMENT_LEDGER_PATH}.tmp`;
-    fs.writeFileSync(tmp, JSON.stringify(sentimentLedger, null, 2), 'utf-8');
-    fs.renameSync(tmp, SENTIMENT_LEDGER_PATH);
-  } catch (err) {
-    console.error('Failed to persist sentiment ledger:', err);
-  }
+app.use('/api/sentiment', (_req, res, next) => {
+  if (!ledgerAvailable) return res.status(503).json({ error: 'The vote ledger is temporarily unavailable.' });
+  next();
+});
+
+function persistLedger(ledger: SentimentLedger) {
+  fs.mkdirSync(path.dirname(SENTIMENT_LEDGER_PATH), { recursive: true });
+  const tmp = SENTIMENT_LEDGER_PATH + '.tmp';
+  fs.writeFileSync(tmp, JSON.stringify(ledger, null, 2), { encoding: 'utf-8', mode: 0o600 });
+  fs.renameSync(tmp, SENTIMENT_LEDGER_PATH);
 }
 
-const usedChallengeNonces = new Set<string>();
 const sseClients = new Set<Response>();
 
 function broadcastSseEvent(eventName: string, data: unknown) {
@@ -154,59 +189,8 @@ function broadcastSseEvent(eventName: string, data: unknown) {
   }
 }
 
-function parseCookies(req: Request): Record<string, string> {
-  const header = req.headers.cookie || '';
-  const out: Record<string, string> = {};
-  for (const part of header.split(';')) {
-    const idx = part.indexOf('=');
-    if (idx > 0) {
-      const k = part.slice(0, idx).trim();
-      const v = decodeURIComponent(part.slice(idx + 1).trim());
-      out[k] = v;
-    }
-  }
-  return out;
-}
-
-function signValue(payload: string): string {
-  return crypto.createHmac('sha256', VOTER_SECRET).update(payload).digest('hex');
-}
-
-function verifySignedToken(token: string | undefined): string | null {
-  if (!token || !token.includes('.')) return null;
-  const dot = token.lastIndexOf('.');
-  const value = token.slice(0, dot);
-  const sig = token.slice(dot + 1);
-  const expected = signValue(value);
-  if (sig.length !== expected.length) return null;
-  if (!crypto.timingSafeEqual(Buffer.from(sig), Buffer.from(expected))) return null;
-  return value;
-}
-
 function hashIdentifier(raw: string): string {
   return crypto.createHmac('sha256', VOTER_SECRET).update(raw).digest('hex').slice(0, 32);
-}
-
-function getClientNetworkHash(req: Request): string {
-  const fwd = (req.headers['x-forwarded-for'] as string | undefined)?.split(',')[0]?.trim();
-  const ip = fwd || req.ip || req.socket.remoteAddress || 'unknown';
-  const ua = req.headers['user-agent'] || 'unknown';
-  return hashIdentifier(`${ip}::${ua}`);
-}
-
-function getOrValidateGateVoter(req: Request): string | null {
-  const cookies = parseCookies(req);
-  const cookieVoter = verifySignedToken(cookies.bp_voter);
-  if (cookieVoter && cookieVoter.startsWith('v_')) return cookieVoter;
-  const headerToken = (req.headers['x-voter-gate-token'] as string | undefined) || (req.body?.gateToken as string | undefined);
-  const tokenPayload = verifySignedToken(headerToken);
-  if (tokenPayload && tokenPayload.startsWith('v_')) {
-    const [voterId, expStr] = tokenPayload.split('|');
-    if (voterId && (!expStr || Date.now() < Number(expStr))) {
-      return voterId;
-    }
-  }
-  return null;
 }
 
 function zeroSentiment() {
@@ -255,17 +239,21 @@ interface CachedStore {
 
 let storeCache: CachedStore | null = null;
 
+function fallbackPoliticiansStore() {
+  return {
+    lastSyncedAt: '',
+    scraperEngine: 'Bundled directory',
+    totalCount: INITIAL_PHILIPPINE_POLITICIANS.length,
+    countsByRole: INITIAL_COUNTS_BY_ROLE,
+    sourceStatuses: {},
+    politicians: INITIAL_PHILIPPINE_POLITICIANS,
+  };
+}
+
 function loadPoliticiansStore() {
   try {
     if (!fs.existsSync(POLITICIANS_JSON_PATH)) {
-      return {
-        lastSyncedAt: new Date().toISOString(),
-        scraperEngine: 'Scrapling 0.5.1 + PyPDF',
-        totalCount: 0,
-        countsByRole: {},
-        sourceStatuses: {},
-        politicians: [],
-      };
+      return fallbackPoliticiansStore();
     }
     const stat = fs.statSync(POLITICIANS_JSON_PATH);
     if (!storeCache || storeCache.mtimeMs !== stat.mtimeMs) {
@@ -278,14 +266,7 @@ function loadPoliticiansStore() {
     return storeCache.data;
   } catch (err) {
     console.error('Failed to read politicians_live.json:', err);
-    return {
-      lastSyncedAt: new Date().toISOString(),
-      scraperEngine: 'Scrapling 0.5.1 + PyPDF',
-      totalCount: 0,
-      countsByRole: {},
-      sourceStatuses: {},
-      politicians: [],
-    };
+    return fallbackPoliticiansStore();
   }
 }
 
@@ -319,6 +300,10 @@ CORE ARCHITECTURAL RULES:
 
 app.get('/api/health', (_req, res) => {
   return res.json({ status: 'ok', port: PORT });
+});
+
+app.get('/api/transparency', (_req, res) => {
+  res.json({ schemaVersion: 1, projects: governmentProjects, budgets: publicBudgets });
 });
 
 // GET /api/politicians - Serves real-time Scrapling-populated directory of the 7 requested categories
@@ -370,100 +355,16 @@ app.get('/api/politicians', (req, res) => {
 
 // ==================== REAL-TIME SENTIMENT, GATED SECURITY & SSE ====================
 
-// GET /api/sentiment/challenge - Issues a server-signed human verification challenge for Voter Gate
-app.get('/api/sentiment/challenge', (_req, res) => {
-  const a = 2 + crypto.randomInt(8);
-  const b = 1 + crypto.randomInt(9);
-  const nonce = crypto.randomBytes(12).toString('hex');
-  const expiresAt = Date.now() + 5 * 60 * 1000;
-  const answer = String(a + b);
-  const challengePayload = `${nonce}|${answer}|${expiresAt}`;
-  const signature = signValue(challengePayload);
-
-  return res.json({
-    challengeId: nonce,
-    question: `Civic Integrity Check: What is ${a} + ${b}?`,
-    expiresAt,
-    signature,
-  });
-});
-
-// POST /api/sentiment/verify-gate - Verifies challenge & issues signed HttpOnly voter cookie + gate token
-app.post('/api/sentiment/verify-gate', (req, res) => {
-  const { challengeId, answer, expiresAt, signature, pledgeAccepted } = req.body || {};
-
-  if (!pledgeAccepted) {
-    return res.status(400).json({ error: 'You must accept the single-vote civic integrity pledge.' });
-  }
-  if (!challengeId || !answer || !expiresAt || !signature) {
-    return res.status(400).json({ error: 'Incomplete security verification payload.' });
-  }
-  if (Date.now() > Number(expiresAt)) {
-    return res.status(400).json({ error: 'Verification challenge expired. Please request a new check.' });
-  }
-  if (usedChallengeNonces.has(String(challengeId))) {
-    return res.status(400).json({ error: 'Verification challenge already used. Please refresh the check.' });
-  }
-
-  const expectedPayload = `${String(challengeId)}|${String(answer).trim()}|${Number(expiresAt)}`;
-  const expectedSig = signValue(expectedPayload);
-  const providedSig = String(signature);
-  if (providedSig.length !== expectedSig.length || !crypto.timingSafeEqual(Buffer.from(providedSig), Buffer.from(expectedSig))) {
-    return res.status(403).json({ error: 'Incorrect verification answer. Please try again.' });
-  }
-
-  usedChallengeNonces.add(String(challengeId));
-  if (usedChallengeNonces.size > 5000) {
-    usedChallengeNonces.clear();
-  }
-
-  const cookies = parseCookies(req);
-  const existingVoter = verifySignedToken(cookies.bp_voter);
-  const voterId = existingVoter && existingVoter.startsWith('v_')
-    ? existingVoter
-    : `v_${crypto.randomBytes(16).toString('hex')}`;
-
-  const signedCookie = `${voterId}.${signValue(voterId)}`;
-  const tokenExp = Date.now() + 24 * 60 * 60 * 1000;
-  const gatePayload = `${voterId}|${tokenExp}`;
-  const gateToken = `${gatePayload}.${signValue(gatePayload)}`;
-
-  const isHttps = req.secure || req.headers['x-forwarded-proto'] === 'https';
-  res.setHeader(
-    'Set-Cookie',
-    `bp_voter=${encodeURIComponent(signedCookie)}; Path=/; HttpOnly; SameSite=${isHttps ? 'None; Secure' : 'Lax'}; Max-Age=${365 * 24 * 3600}`
-  );
-
-  return res.json({
-    verified: true,
-    gateToken,
-    voterReceiptId: hashIdentifier(voterId).slice(0, 12).toUpperCase(),
-  });
-});
-
-// GET /api/sentiment/session - Returns current voter gate verification state and per-politician vote locks
+// Only signed browser and phone identities can read a personal receipt.
 app.get('/api/sentiment/session', (req, res) => {
-  const voterId = getOrValidateGateVoter(req);
-  const fpRaw = String(req.headers['x-client-fingerprint'] || '');
-  const fpHash = fpRaw ? hashIdentifier(fpRaw) : '';
-  const netHash = getClientNetworkHash(req);
-
-  const voterVotes: Record<string, { voteType: VoteChoice; votedAt: string }> = {};
-  for (const r of sentimentLedger.receipts) {
-    const matchesVoter =
-      (voterId && r.voterId === voterId) ||
-      (fpHash && r.fingerprintHash === fpHash) ||
-      r.networkHash === netHash;
-    if (matchesVoter) {
-      voterVotes[r.politicianId] = { voteType: r.voteType, votedAt: r.votedAt };
+  const { voterId, phoneHash } = voterGate.session(req);
+  const voterVotes: Record<string, { voteType: VoteChoice; votedAt: string }> = Object.create(null);
+  for (const receipt of sentimentLedger.receipts) {
+    if ((voterId && receipt.voterId === voterId) || (phoneHash && receipt.phoneHash === phoneHash)) {
+      voterVotes[receipt.politicianId] ??= { voteType: receipt.voteType, votedAt: receipt.votedAt };
     }
   }
-
-  return res.json({
-    gateVerified: Boolean(voterId),
-    voterVotes,
-    totalGlobalVotes: sentimentLedger.totalGlobalVotes,
-  });
+  return res.json({ voterVotes, totalGlobalVotes: sentimentLedger.totalGlobalVotes });
 });
 
 // GET /api/sentiment/snapshot - Current authoritative sentiment totals & feedback log
@@ -510,20 +411,18 @@ app.get('/api/sentiment/stream', (req, res) => {
 
 // POST /api/sentiment/vote - Gated single-vote recording + SSE broadcast
 app.post('/api/sentiment/vote', (req, res) => {
-  const voterId = getOrValidateGateVoter(req);
-  if (!voterId) {
+  if (!ledgerAvailable) return res.status(503).json({ error: 'The vote ledger is temporarily unavailable.' });
+  if (!voterGate.limitVote(req, res)) return;
+  const { politicianId, voteType, comment } = req.body || {};
+  if (typeof politicianId !== 'string' || !['corrupt', 'not_corrupt', 'undecided'].includes(voteType)) {
+    return res.status(400).json({ error: 'Invalid vote or politician.' });
+  }
+  const grant = voterGate.getVoteGrant(req, politicianId, voteType);
+  if (!grant) {
     return res.status(403).json({
       error: 'SECURITY_GATE_REQUIRED',
-      message: 'Please complete the Civic Voter Security Gate before submitting your sentiment.',
+      message: 'Complete a new security check for this vote.',
     });
-  }
-
-  const { politicianId, voteType, comment, clientFingerprint } = req.body || {};
-  if (!politicianId || typeof politicianId !== 'string') {
-    return res.status(400).json({ error: 'Invalid politicianId.' });
-  }
-  if (!['corrupt', 'not_corrupt', 'undecided'].includes(voteType)) {
-    return res.status(400).json({ error: 'Invalid voteType. Expected corrupt, not_corrupt, or undecided.' });
   }
 
   const store = loadPoliticiansStore();
@@ -532,23 +431,33 @@ app.post('/api/sentiment/vote', (req, res) => {
     return res.status(404).json({ error: 'Politician record not found.' });
   }
 
-  const fpHash = clientFingerprint ? hashIdentifier(String(clientFingerprint)) : '';
-  const netHash = getClientNetworkHash(req);
-
-  const existingReceipt = sentimentLedger.receipts.find(
-    (r) =>
-      r.politicianId === politicianId &&
-      (r.voterId === voterId || (fpHash && r.fingerprintHash === fpHash) || r.networkHash === netHash)
-  );
-
-  if (existingReceipt) {
+  const { voterId, phoneHash, browserHash } = grant;
+  const netHash = voterGate.network(req);
+  const officialReceipts = sentimentLedger.receipts.filter((receipt) => receipt.politicianId === politicianId);
+  const ownReceipt = officialReceipts.find((receipt) =>
+    receipt.voterId === voterId || Boolean(phoneHash && receipt.phoneHash === phoneHash));
+  if (ownReceipt) {
+    voterGate.consumeGrant(grant.token);
     return res.status(409).json({
       error: 'ALREADY_VOTED',
-      message: 'Fairness Lock: You have already submitted your single verified sentiment for this official.',
-      existingVote: existingReceipt.voteType,
-      votedAt: existingReceipt.votedAt,
+      message: 'You already submitted a vote for this official.',
+      existingVote: ownReceipt.voteType,
+      votedAt: ownReceipt.votedAt,
       sentiment: getPoliticianSentiment(politicianId),
     });
+  }
+  if (browserHash && officialReceipts.some((receipt) => receipt.browserHash === browserHash)) {
+    voterGate.consumeGrant(grant.token);
+    return res.status(409).json({
+      error: 'ALREADY_VOTED',
+      message: 'This browser already submitted a vote for this official.',
+    });
+  }
+  const recentNetworkVotes = officialReceipts.filter((receipt) =>
+    receipt.networkHash === netHash && Date.parse(receipt.votedAt) > Date.now() - 86_400_000).length;
+  if (recentNetworkVotes >= (phoneHash ? 24 : 8)) {
+    voterGate.consumeGrant(grant.token);
+    return res.status(429).json({ error: 'This network has reached the daily limit for this official. Please try again later.' });
   }
 
   const current = sentimentLedger.politicians[politicianId]
@@ -562,17 +471,9 @@ app.post('/api/sentiment/vote', (req, res) => {
   current.totalResponses = current.corruptVotes + current.notCorruptVotes + current.undecidedVotes;
 
   if (current.totalResponses > 0) {
-    const sup = Math.round((current.notCorruptVotes / current.totalResponses) * 100);
-    if (current.undecidedVotes === 0) {
-      current.supportivePercent = sup;
-      current.concernedPercent = 100 - sup;
-      current.undecidedPercent = 0;
-    } else {
-      const con = Math.round((current.corruptVotes / current.totalResponses) * 100);
-      current.supportivePercent = sup;
-      current.concernedPercent = con;
-      current.undecidedPercent = Math.max(0, 100 - sup - con);
-    }
+    current.supportivePercent = sentimentPercent(current.notCorruptVotes, current.totalResponses);
+    current.concernedPercent = sentimentPercent(current.corruptVotes, current.totalResponses);
+    current.undecidedPercent = sentimentPercent(current.undecidedVotes, current.totalResponses);
   }
 
   const nowIso = new Date().toISOString();
@@ -588,16 +489,14 @@ app.post('/api/sentiment/vote', (req, res) => {
     },
   ].slice(-30);
 
-  sentimentLedger.politicians[politicianId] = current;
-  sentimentLedger.totalGlobalVotes += 1;
-  sentimentLedger.receipts.push({
-    politicianId,
-    voteType,
-    votedAt: nowIso,
-    voterId,
-    fingerprintHash: fpHash,
-    networkHash: netHash,
-  });
+  const nextLedger: SentimentLedger = {
+    ...sentimentLedger,
+    politicians: { ...sentimentLedger.politicians, [politicianId]: current },
+    totalGlobalVotes: sentimentLedger.totalGlobalVotes + 1,
+    receipts: [...sentimentLedger.receipts, {
+      politicianId, voteType, votedAt: nowIso, voterId, browserHash, phoneHash, networkHash: netHash,
+    }],
+  };
 
   let latestFeedback: CitizenFeedbackItem | undefined;
   const cleanComment = typeof comment === 'string' ? comment.trim().slice(0, 400) : '';
@@ -611,10 +510,17 @@ app.post('/api/sentiment/vote', (req, res) => {
       timestamp: formatReadableTimestamp(nowIso),
       receiptCode: hashIdentifier(`${voterId}:${politicianId}`).slice(0, 8).toUpperCase(),
     };
-    sentimentLedger.feedbackLog = [latestFeedback, ...sentimentLedger.feedbackLog].slice(0, 100);
+    nextLedger.feedbackLog = [latestFeedback, ...sentimentLedger.feedbackLog].slice(0, 100);
   }
 
-  persistLedger();
+  try {
+    persistLedger(nextLedger);
+  } catch (error) {
+    console.error('Failed to persist sentiment ledger:', error);
+    return res.status(503).json({ error: 'The vote could not be saved. Please try again.' });
+  }
+  sentimentLedger = nextLedger;
+  voterGate.consumeGrant(grant.token);
 
   broadcastSseEvent('sentiment:updated', {
     politicianId,
@@ -643,7 +549,8 @@ app.post('/api/politicians/scrape', async (req, res) => {
       args.push('--refresh');
     }
 
-    const { stdout, stderr } = await execFileAsync('python3', args, {
+    const pythonCmd = process.platform === 'win32' ? 'python' : 'python3';
+    const { stdout, stderr } = await execFileAsync(pythonCmd, args, {
       cwd: __dirname,
       timeout: 65000,
       maxBuffer: 1024 * 1024 * 8,
@@ -709,6 +616,42 @@ app.post('/api/assistant/chat', async (req, res) => {
       .sort((a, b) => b.score - a.score)
       .slice(0, 6)
       .map((x) => x.p);
+
+    const asksBudget = /\b(budget\w*|appropriat\w*|allocat\w*|spend\w*|disburs\w*|obligat\w*|pondo|gastos)\b/i.test(message);
+    const asksProject = /\b(project\w*|proyekto|infrastructure|contract\w*|milestone\w*|accomplishment|progress|delayed|groundbreaking|\d{2}[A-Z]{1,3}\d{4,5})\b/i.test(message);
+    if (asksBudget || asksProject) {
+      const context = typeof politicianContext === 'string' ? politicianContext.trim().toLowerCase() : '';
+      const query = message.toLowerCase();
+      const relevant = (value: string) => query.includes(value.toLowerCase());
+      const mentions = scored.filter((person) => relevant(person.name.replace(/^(Hon\.|Gov\.|H\.E\.|Sen\.|Rep\.|Mayor)\s+/i, '')));
+      const official = scored.find((person) => person.name.toLowerCase() === context) ??
+        (mentions.length === 1 ? mentions[0] : undefined);
+      const budgetPool = official ? budgetsForOfficial(official.id) : publicBudgets;
+      const projectPool = (official ? projectsForOfficial(official.id) : governmentProjects)
+        .filter((project) => !/\bdelayed\b/i.test(message) || /\bdelayed\b/i.test(project.status));
+      const matchedBudgets = budgetPool.filter((record) => relevant(record.entity));
+      const matchedProjects = projectPool.filter((project) =>
+        relevant(project.title) || relevant(project.location) || (project.contractId && relevant(project.contractId)));
+      const budgets = asksBudget ? (matchedBudgets.length ? matchedBudgets : budgetPool) : [];
+      const projects = asksProject ? (matchedProjects.length ? matchedProjects : projectPool).slice(0, 6) : [];
+      const sections = [official ? `### Official records linked to ${official.name}` : '### Records from the public transparency tracker'];
+      if (asksBudget) {
+        sections.push(...budgets.map((record) =>
+          `- ${record.entity} · FY ${record.fiscalYear} · ${record.basis} · ${record.approximate ? 'Approx. ' : ''}${formatPesos(record.amountCentavos)}`));
+        if (!budgets.length) sections.push('No budget record is available in this coverage.');
+        sections.push('Obligation and disbursement figures are unavailable in these budget records.');
+      }
+      if (asksProject) {
+        sections.push(...projects.map((project) =>
+          `- ${project.title} · ${project.status}${project.progress == null ? '' : ` · ${project.progress}% physical progress`} · ${project.amountLabel ?? 'Project amount'} ${formatProjectAmount(project)} · ${formatSourceDate(project.source.reportedOn ?? project.source.observedOn)}`));
+        if (!projects.length) sections.push('No project record is available in this coverage.');
+      }
+      return res.json({
+        reply: sections.join('\n\n'),
+        model: 'bantay-public-records',
+        sources: [...new Map([...budgets, ...projects].map(({ source }) => [source.url, source])).values()],
+      });
+    }
 
     const matchedContextBlock = scored.length
       ? `\n\nMATCHED OFFICIAL DIRECTORY RECORDS (Total Tracked: ${store.totalCount} across President, Senators, Congressmen, Governors, Mayors, Councilors, Brgy Officials):\n` +
@@ -802,14 +745,6 @@ ${(top.achievements || []).map((a: string) => `- ${a}`).join('\n')}
 ${sens.map((s) => `- **${s.name}** (${s.politicalAffiliation}) — ${s.position}`).join('\n')}
 
 *All 24 Senators are indexed in the Politicians Directory under the Senators filter.*`;
-    } else if (lower.includes('hospital') || lower.includes('project') || lower.includes('delayed')) {
-      reply = `### Philippine Infrastructure Project Tracker Summary
-
-#### 📊 Current Milestone Status:
-1. **Cebu Provincial Hospital Expansion:** ₱ 450,000,000 · **85% Completed** (On Schedule).
-2. **Rural Road Improvement Project (Danao, Cebu):** ₱ 120,000,000 · **40% Completed** (Ongoing earthworks).
-3. **School Building Construction (San Fernando, Cebu):** ₱ 75,000,000 · **0% Completed (Pending)** · Awaiting DPWH soil re-testing & zoning clearance.
-4. **Water Supply System (Carcar, Cebu):** ₱ 200,000,000 · **60% Completed** (Elevated storage tanks erected).`;
     } else {
       const counts = store.countsByRole || {};
       reply = `### BantayAI Civic Governance Intelligence

@@ -1,0 +1,351 @@
+{
+  "schemaVersion": 1,
+  "projects": [
+    {
+      "id": "cebu-argao",
+      "title": "Isidro C. Kintanar Memorial Hospital improvements",
+      "sector": "Health",
+      "location": "Argao, Cebu",
+      "status": "Ongoing improvements",
+      "officials": [
+        {
+          "id": "gov-cebu-pamela-baricuatro",
+          "role": "Part of the governor’s provincial hospital upgrade program"
+        }
+      ],
+      "agency": "Cebu Provincial Government",
+      "area": "cebu",
+      "amountCentavos": 1061600000,
+      "amountLabel": "Reported allocation",
+      "amountQualifier": "More than",
+      "source": {
+        "name": "Province of Cebu",
+        "url": "https://www.cebu.gov.ph/13023/capitol-allocates-p10-616m-for-argao-district-hospital-repairs-and-upgrades-healthcare-services/",
+        "observedOn": "2026-11-15",
+        "reportedOn": "2026-06-15"
+      }
+    },
+    {
+      "id": "cebu-danao",
+      "title": "Cebu Provincial Hospital–Danao expansion, Phase I",
+      "sector": "Health",
+      "location": "Danao City, Cebu",
+      "status": "Unfinished at inspection",
+      "officials": [
+        {
+          "id": "gov-cebu-pamela-baricuatro",
+          "role": "Joined the inspection and sought support for hospital upgrades"
+        },
+        {
+          "id": "senator-sen-joseph-victor-g-ejercito-nationwide--2ecfd7",
+          "role": "Inspected the expansion and pledged support for provincial requests"
+        }
+      ],
+      "agency": "Cebu Provincial Government",
+      "area": "cebu",
+      "source": {
+        "name": "Province of Cebu",
+        "url": "https://www.cebu.gov.ph/13136/sen-jv-ejercito-visits-cph-danao-as-hospital-eyes-level-ii-accreditation/",
+        "observedOn": "2026-11-15",
+        "reportedOn": "2026-06-26"
+      }
+    },
+    {
+      "id": "cebu-project",
+      "title": "Oslob District Hospital sewage treatment plant",
+      "sector": "Health",
+      "location": "Oslob, Cebu",
+      "status": "Groundbreaking held",
+      "officials": [
+        {
+          "id": "gov-cebu-pamela-baricuatro",
+          "role": "Led the groundbreaking"
+        }
+      ],
+      "agency": "Cebu Provincial Government",
+      "area": "cebu",
+      "amountCentavos": 840000000,
+      "amountLabel": "Reported project amount",
+      "amountQualifier": "Approx.",
+      "source": {
+        "name": "Province of Cebu",
+        "url": "https://www.cebu.gov.ph/13257/gov-pamela-baricuatro-leads-groundbreaking-of-p8-4m-sewage-treatment-plant-at-oslob-district-hospital/",
+        "observedOn": "2026-11-15",
+        "reportedOn": "2026-07-06"
+      }
+    },
+    {
+      "id": "dpwh-25FG0011",
+      "contractId": "25FG0011",
+      "title": "Construction of road, Tigaon, Camarines Sur",
+      "location": "Tigaon, Camarines Sur",
+      "area": null,
+      "sector": "Infrastructure",
+      "agency": "Department of Public Works and Highways",
+      "contractor": "JO20 CONSTRUCTION AND SUPPLY (47212)",
+      "amountCentavos": 1053735493,
+      "amountLabel": "Contract cost",
+      "status": "On-Going",
+      "progress": 100,
+      "officials": [],
+      "source": {
+        "name": "DPWH Transparency Portal",
+        "url": "https://transparency.dpwh.gov.ph/?project=25FG0011",
+        "observedOn": "2026-11-15",
+        "reportedOn": null
+      }
+    },
+    {
+      "id": "dpwh-25OF0057",
+      "contractId": "25OF0057",
+      "title": "Construction of road, Visayas Avenue Extension, Quezon City",
+      "location": "Quezon City",
+      "area": "metro-manila",
+      "sector": "Infrastructure",
+      "agency": "Department of Public Works and Highways",
+      "contractor": "C & F CONSTRUCTION & DEVELOPMENT CORPORATION (3509)",
+      "amountCentavos": 14344000000,
+      "amountLabel": "Contract cost",
+      "status": "On-Going",
+      "progress": 0,
+      "officials": [],
+      "source": {
+        "name": "DPWH Transparency Portal",
+        "url": "https://transparency.dpwh.gov.ph/?project=25OF0057",
+        "observedOn": "2026-11-15",
+        "reportedOn": null
+      }
+    },
+    {
+      "id": "dpwh-26LH0013",
+      "contractId": "26LH0013",
+      "title": "Rehabilitation of the Davao–Bukidnon Road at Marilog (K1631+370–K1631+388)",
+      "location": "Marilog District, Davao City",
+      "area": null,
+      "sector": "Infrastructure",
+      "agency": "Department of Public Works and Highways",
+      "contractor": "DITCHE CONSTRUCTION AND SUPPLY (41953)",
+      "amountCentavos": 2768636772,
+      "amountLabel": "Contract cost",
+      "status": "On-Going",
+      "progress": 0.54,
+      "officials": [],
+      "source": {
+        "name": "DPWH Transparency Portal",
+        "url": "https://transparency.dpwh.gov.ph/?project=26LH0013",
+        "observedOn": "2026-11-15",
+        "reportedOn": null
+      }
+    },
+    {
+      "id": "pasig-san-jose",
+      "title": "San Jose Health Center upgrade",
+      "sector": "Health",
+      "location": "Barangay San Jose, Pasig City",
+      "status": "Inaugurated on March 3, 2026",
+      "officials": [
+        {
+          "id": "mayor-mayor-victor-ma-regis-vico-n-sotto-pasig-c-8ccb80",
+          "role": "Reported the project cost and presented the upgraded facility"
+        }
+      ],
+      "area": "metro-manila",
+      "amountCentavos": 870000000,
+      "amountLabel": "Reported total project cost",
+      "amountQualifier": "Approx.",
+      "source": {
+        "name": "Pasig City Government",
+        "url": "https://pasigcity.gov.ph/news-and-releases/icymi-inagurasyon-ng-san-jose-health-center-119",
+        "observedOn": "2026-11-15",
+        "reportedOn": "2026-04-05"
+      }
+    },
+    {
+      "id": "pco-bridge",
+      "title": "Camalaniugan Bridge",
+      "location": "Cagayan",
+      "sector": "Infrastructure",
+      "agency": "Department of Public Works and Highways",
+      "status": "Inaugurated",
+      "amountCentavos": 230000000000,
+      "amountLabel": "Reported project amount",
+      "amountQualifier": "Approx.",
+      "officials": [
+        {
+          "id": "pres-ferdinand-marcos-jr",
+          "role": "Led the inauguration"
+        }
+      ],
+      "source": {
+        "name": "Presidential Communications Office",
+        "url": "https://pco.gov.ph/news_releases/pbbm-inaugurates-php2-3-b-camalaniugan-bridge-in-cagayan-seen-to-spur-economic-activity-in-the-area/",
+        "observedOn": "2026-11-15",
+        "reportedOn": "2026-01-08"
+      }
+    },
+    {
+      "id": "pco-flood",
+      "title": "Metro Manila Flood Management Project, Phase 1",
+      "location": "Metro Manila",
+      "area": "metro-manila",
+      "sector": "Infrastructure",
+      "agency": "DPWH and Metropolitan Manila Development Authority",
+      "status": "Seven pumping stations remaining",
+      "officials": [
+        {
+          "id": "pres-ferdinand-marcos-jr",
+          "role": "Inspected the Tripa de Gallina Pumping Station"
+        }
+      ],
+      "source": {
+        "name": "Presidential Communications Office",
+        "url": "https://pco.gov.ph/news_releases/completion-of-metro-manila-pumping-stations-to-strengthen-flood-protection-for-communities/",
+        "observedOn": "2026-11-15",
+        "reportedOn": "2026-11-11"
+      }
+    },
+    {
+      "id": "pco-irrigation",
+      "title": "Alfonso Lista Pump Irrigation System",
+      "location": "Alfonso Lista, Ifugao",
+      "sector": "Agriculture",
+      "status": "Completed and operational",
+      "amountCentavos": 149000000000,
+      "amountLabel": "Reported project amount",
+      "amountQualifier": "Approx.",
+      "officials": [
+        {
+          "id": "pres-ferdinand-marcos-jr",
+          "role": "Led the inauguration"
+        }
+      ],
+      "source": {
+        "name": "Presidential Communications Office",
+        "url": "https://pco.gov.ph/news_releases/pbbm-highlights-irrigations-role-in-farm-production-inaugurates-php1-49-b-irrigation-system-in-ifugao/",
+        "observedOn": "2026-11-15",
+        "reportedOn": "2026-10-26"
+      }
+    },
+    {
+      "id": "qc-school-rehab",
+      "title": "Project 6 Elementary School rehabilitation",
+      "sector": "Education",
+      "location": "Quezon City",
+      "status": "Rehabilitation completed and inaugurated",
+      "officials": [
+        {
+          "id": "mayor-mayor-ma-josefina-joy-g-belmonte-quezon-ci-d4cf38",
+          "role": "Led the inauguration of the rehabilitated school buildings"
+        }
+      ],
+      "area": "metro-manila",
+      "source": {
+        "name": "Quezon City Government",
+        "url": "https://quezoncity.gov.ph/inauguration-of-rehabilitated-project-6-elementary-school/",
+        "observedOn": "2026-11-15",
+        "reportedOn": "2026-09-26"
+      }
+    }
+  ],
+  "budgets": [
+    {
+      "id": "cebu-general-fund-2026",
+      "entity": "Province of Cebu",
+      "fiscalYear": 2026,
+      "scope": "Provincial government",
+      "basis": "General Fund annual appropriation",
+      "approximate": true,
+      "amountCentavos": 1190000000000,
+      "officialId": "gov-cebu-pamela-baricuatro",
+      "officialRole": "Signed the annual budget ordinance after approval by the Provincial Board",
+      "source": {
+        "name": "Province of Cebu · Annual budget ordinance announcement",
+        "url": "https://www.cebu.gov.ph/8889/gov-pamela-baricuatro-signs-cebus-%E2%82%B111-9b-2026-annual-budget-ordinance/",
+        "observedOn": "2026-11-15",
+        "reportedOn": "2026-01-08"
+      }
+    },
+    {
+      "id": "pasig-annual-budget-2026",
+      "entity": "Pasig City Government",
+      "fiscalYear": 2026,
+      "scope": "City government",
+      "basis": "Original General Fund appropriation under Ordinance 23-12, S-2025",
+      "approximate": false,
+      "amountCentavos": 2300183300000,
+      "officialId": "mayor-mayor-victor-ma-regis-vico-n-sotto-pasig-c-8ccb80",
+      "officialRole": "City annual budget during the mayor’s term",
+      "source": {
+        "name": "Pasig City Government · Annual budget ordinance",
+        "url": "https://assets.pasigcity.gov.ph/storage/city_ordinance/2025/11/20/698447336c98a1770276659Ord%2023%20s.%202025.pdf",
+        "observedOn": "2026-11-15",
+        "reportedOn": null
+      }
+    },
+    {
+      "id": "ph-house-2026",
+      "entity": "House of Representatives",
+      "fiscalYear": 2026,
+      "scope": "National office",
+      "basis": "New appropriations under RA 12314",
+      "approximate": false,
+      "amountCentavos": 2770209900000,
+      "officialId": null,
+      "source": {
+        "name": "DBM · FY 2026 General Appropriations Act",
+        "url": "https://www.dbm.gov.ph/wp-content/uploads/GAA/GAA2026/VolumeIB/SNA.pdf#page=1",
+        "observedOn": "2026-11-15",
+        "reportedOn": null
+      }
+    },
+    {
+      "id": "ph-op-2026",
+      "entity": "Office of the President",
+      "fiscalYear": 2026,
+      "scope": "National office",
+      "basis": "New appropriations under RA 12314",
+      "approximate": false,
+      "amountCentavos": 2802873300000,
+      "officialId": "pres-ferdinand-marcos-jr",
+      "source": {
+        "name": "DBM · FY 2026 General Appropriations Act",
+        "url": "https://www.dbm.gov.ph/wp-content/uploads/GAA/GAA2026/VolumeIB/SNA.pdf#page=1",
+        "observedOn": "2026-11-15",
+        "reportedOn": null
+      }
+    },
+    {
+      "id": "ph-senate-2026",
+      "entity": "Senate",
+      "fiscalYear": 2026,
+      "scope": "National office",
+      "basis": "New appropriations under RA 12314",
+      "approximate": false,
+      "amountCentavos": 857198800000,
+      "officialId": null,
+      "source": {
+        "name": "DBM · FY 2026 General Appropriations Act",
+        "url": "https://www.dbm.gov.ph/wp-content/uploads/GAA/GAA2026/VolumeIB/SNA.pdf#page=1",
+        "observedOn": "2026-11-15",
+        "reportedOn": null
+      }
+    },
+    {
+      "id": "quezon-city-annual-budget-2026",
+      "entity": "Quezon City Government",
+      "fiscalYear": 2026,
+      "scope": "City government",
+      "basis": "Original annual appropriation under Ordinance SP-3465, S-2025",
+      "approximate": false,
+      "amountCentavos": 4330000000000,
+      "officialId": "mayor-mayor-ma-josefina-joy-g-belmonte-quezon-ci-d4cf38",
+      "officialRole": "City annual budget during the mayor’s term",
+      "source": {
+        "name": "Quezon City Government · Annual budget ordinance",
+        "url": "https://quezoncity.gov.ph/wp-content/uploads/2026/01/SP-3465-S-2025.pdf",
+        "observedOn": "2026-11-15",
+        "reportedOn": null
+      }
+    }
+  ]
+}
